@@ -119,7 +119,8 @@ Field semantics:
 - dryer.state: AMSHeatingState enum name — OFF, CHECKING (transient), DRYING (active),
   COOLING, STOPPING, ERROR, CANNOT_STOP_HEAT_OOC, PRODUCT_TEST. CHECKING is a brief
   transition state after issuing a start_ams_dryer() command; DRYING with
-  sub_status=HEATING confirms active heating.
+  sub_status=HEATING confirms active heating. An unrecognized code appears as
+  UNKNOWN_<code> and keeps its raw value.
 - dryer.remaining_minutes: minutes left in the running dry; 0 when idle.
 - dryer.refusals: why a dry cannot start now, as the printer's raw dry_sf_reason ints
   (bpm AMSDryerRefusal: 2 AMS busy, 3 filament at the AMS outlet, 4 initiating,
@@ -133,10 +134,11 @@ Field semantics:
   drying command (e.g. HMS_0500-C04B), "" after an accepted one; fail_count counts
   refused replies and only grows.
 - dryer.sub_status: AMSDryerSubStatus enum name — OFF, HEATING, DEHUMIDIFY. The
-  current phase within an active drying cycle.
+  current phase within an active drying cycle. An unrecognized code appears as
+  UNKNOWN_<code> (for example UNKNOWN_4 on an AMS 2 Pro) and keeps its raw value.
 - dryer.fan1_status / fan2_status: AMSDryerFanStatus enum name — OFF or ON. The two
   drying fans (bits 18–19 and 20–21 of ams_info). Only meaningful while
-  state=DRYING.
+  state=DRYING. An unrecognized code appears as UNKNOWN_<code>.
 
 ## get_external_spool
 
