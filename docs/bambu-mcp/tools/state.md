@@ -281,7 +281,7 @@ large response.
 
 ``{"gcode_state", "print_percentage", "current_layer", "total_layers",
 "elapsed_minutes", "remaining_minutes", "stage_name", "subtask_name",
-"skipped_objects"}``. Elapsed and remaining time are in minutes. When the printer is
+"skipped_objects", "layer_stall_minutes"}``. Elapsed and remaining time are in minutes. When the printer is
 connected but has no job record, the job-derived fields read 0 (or "" for stage_name and
 subtask_name). Error shape: ``{"error": "Printer '<name>' not connected"}``.
 
@@ -300,6 +300,10 @@ Field semantics:
 - skipped_objects: list of identify_id integers skipped in the current print job
   (objects skipped via skip_objects()). Empty list when no objects have been
   skipped or no print is active.
+- layer_stall_minutes: minutes the running print has stayed on its current layer. 0 when
+  not RUNNING and right after a start, a resume or a layer change. null when no
+  telemetry arrived for 5 minutes: unknown, not zero. One large layer can take long,
+  so judge it against the layer times of this print.
 
 Values are the last telemetry received; they go stale, with no error, while the MQTT
 session is paused (pause_mqtt_session) or the connection has dropped.
@@ -416,7 +420,9 @@ entry for every AMS slot the printer reports, empty ones included, plus the exte
 holder entries, so its length is not the number of physical spools; an entry with an empty ``type`` holds no filament. Per-spool keys:
 ``id`` (0-23 for AMS trays, 254/255 for external holders), ``slot_id`` (slot within
 the unit, or the holder id; -1 on a placeholder), ``ams_id`` (firmware unit id; -1 for
-external), name, type, sub_brands, color, tray_info_idx, k, bed_temp,
+external), name, type, sub_brands, color, tray_info_idx, k (pressure advance K; null
+when the printer gave no reading, never a default), cali_idx (the saved calibration
+row the tray uses; -1 is the printer's default profile), bed_temp,
 nozzle_temp_min/max, drying_temp, drying_time, remaining_percent, state, total_length,
 tray_weight, plus the added color_name and display_name. Error shape:
 ``{"error": "Printer '<name>' not connected"}``.

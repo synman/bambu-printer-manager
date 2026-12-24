@@ -13,8 +13,8 @@ Source: [synman/bambu-mcp](https://github.com/synman/bambu-mcp) on GitHub.
 
 | Surface | Count | Reference |
 |---|---|---|
-| MCP tools | 104 (51 read-only, 53 write, 50 need `user_permission=True`) | [MCP Tools](tools/index.md) |
-| REST API routes | 87 | [REST API](rest-api.md) |
+| MCP tools | 118 (61 read-only, 57 write, 51 need `user_permission=True`) | [MCP Tools](tools/index.md) |
+| REST API routes | 89 | [REST API](rest-api.md) |
 | MCP resources | 4 rules files plus 1 alert feed template | [Resources](#resources-and-prompt) |
 | MCP prompts | 1 (`bambu_system_context`) | [Resources](#resources-and-prompt) |
 
@@ -84,7 +84,8 @@ instead, using the port in `~/.bambu-mcp/daemon.port` if it differs.
 4. Call `get_printer_state` with the new name to confirm the session is live.
 
 Printer credentials are stored encrypted with AES-256-GCM. The master key comes from the
-`BAMBU_MCP_SECRETS_KEY` environment variable, else the OS keychain, else a local key file.
+`BAMBU_MCP_SECRETS_KEY` environment variable, else the file `BAMBU_MCP_SECRETS_KEY_FILE` names, else
+the OS keychain, else a local key file.
 
 ## Safety model
 
@@ -127,7 +128,7 @@ port from the same pool. The camera protocol follows the printer model:
 | URI or name | What it returns |
 |---|---|
 | `bambu://rules/global` | The server host's global agent rules file, with IPs, serials and credentials redacted |
-| `bambu://rules/printer-app` | The bambu-printer-app agent rules file, redacted |
+| `bambu://rules/printer-app` | The the print app agent rules file, redacted |
 | `bambu://rules/printer-manager` | The bambu-printer-manager agent rules file, redacted |
 | `bambu://rules/bambu-mcp` | The bambu-mcp agent rules file, redacted |
 | `bambu://alerts/{name}` | Pending state-change alerts for one printer as JSON, without clearing them |

@@ -15,4 +15,7 @@
     * [Alerts](tools/notifications.md)
     * [Snapshots & Monitoring Data](tools/snapshots.md)
     * [Charts](tools/charts.md)
+    * [Calibration Photos](tools/calibration-photos.md)
+    * [Print Tuning](tools/print-tuning.md)
+    * [Skills](tools/skills.md)
 * [REST API](rest-api.md)

@@ -2,9 +2,9 @@
 
 # MCP Tools
 
-bambu-mcp registers 104 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
+bambu-mcp registers 118 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
 
-50 of the 53 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
+51 of the 57 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`, `apply_slice_settings`, `build_flow_rate_tiles`, `ramp_flow_tower`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
 
 Parameters, return shapes and notes below come from the tool docstrings the server sends to MCP clients.
 
@@ -15,7 +15,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [Printer State](state.md) | 11 | 0 |
 | [Print Control](print-control.md) | 9 | 9 |
 | [Climate](climate.md) | 7 | 5 |
-| [Filament & AMS](filament.md) | 11 | 8 |
+| [Filament & AMS](filament.md) | 12 | 8 |
 | [Nozzles](nozzle.md) | 4 | 3 |
 | [Detectors](detectors.md) | 7 | 6 |
 | [Printer Management](management.md) | 7 | 5 |
@@ -27,6 +27,9 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [Alerts](notifications.md) | 1 | 0 |
 | [Snapshots & Monitoring Data](snapshots.md) | 4 | 0 |
 | [Charts](charts.md) | 3 | 0 |
+| [Calibration Photos](calibration-photos.md) | 4 | 1 |
+| [Print Tuning](print-tuning.md) | 8 | 3 |
+| [Skills](skills.md) | 1 | 0 |
 
 ## All tools
 
@@ -34,8 +37,13 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 |---|---|---|---|
 | [`add_printer`](management.md#add_printer) | Add Printer | Printer Management | write, destructive |
 | [`analyze_active_job`](camera.md#analyze_active_job) | Analyze Active Print Job | Camera | read-only |
+| [`apply_slice_settings`](print-tuning.md#apply_slice_settings) | Apply Slice Settings | Print Tuning | write |
+| [`build_flow_rate_tiles`](print-tuning.md#build_flow_rate_tiles) | Build Flow Rate Tiles | Print Tuning | write |
 | [`calibrate_ams_remaining`](filament.md#calibrate_ams_remaining) | Rescan AMS Spool RFID | Filament & AMS | write |
+| [`capture_photo`](calibration-photos.md#capture_photo) | Capture Low Noise Photo | Calibration Photos | write |
 | [`clear_print_error`](print-control.md#clear_print_error) | Clear Print Error | Print Control | write |
+| [`compare_flow_tile_photos`](calibration-photos.md#compare_flow_tile_photos) | Compare Flow Tile Photos | Calibration Photos | read-only |
+| [`compare_gcode_stops`](print-tuning.md#compare_gcode_stops) | Compare G-code Stops By Area | Print Tuning | read-only |
 | [`create_folder`](files.md#create_folder) | Create SD Card Folder | Files | write |
 | [`delete_file`](files.md#delete_file) | Delete SD Card File | Files | write, destructive |
 | [`disconnect_printer`](management.md#disconnect_printer) | Disconnect Printer | Printer Management | write |
@@ -55,6 +63,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`get_current_job_project_info`](files.md#get_current_job_project_info) | Get Current Job Project Info | Files | read-only |
 | [`get_detector_settings`](detectors.md#get_detector_settings) | Get Detector Settings | Detectors | read-only |
 | [`get_external_spool`](filament.md#get_external_spool) | Get External Spool | Filament & AMS | read-only |
+| [`get_extrusion_calibrations`](filament.md#get_extrusion_calibrations) | Get Extrusion Calibrations | Filament & AMS | read-only |
 | [`get_fan_speeds`](state.md#get_fan_speeds) | Get Fan Speeds | Printer State | read-only |
 | [`get_filament_catalog`](filament.md#get_filament_catalog) | Get Filament Catalog | Filament & AMS | read-only |
 | [`get_file_info`](files.md#get_file_info) | Get SD Card File Info | Files | read-only |
@@ -75,12 +84,15 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`get_project_info`](files.md#get_project_info) | Get Project Plate Info | Files | read-only |
 | [`get_server_info`](system.md#get_server_info) | Get Server Port Info | System | read-only |
 | [`get_session_status`](system.md#get_session_status) | Get MQTT Session Status | System | read-only |
+| [`get_skill`](skills.md#get_skill) | Read Skill | Skills | read-only |
 | [`get_snapshot`](snapshots.md#get_snapshot) | Get Camera Snapshot URL | Snapshots & Monitoring Data | read-only |
 | [`get_spool_info`](state.md#get_spool_info) | Get Spool Info | Printer State | read-only |
 | [`get_stream_url`](camera.md#get_stream_url) | Get Camera Stream Info | Camera | read-only |
 | [`get_temperatures`](state.md#get_temperatures) | Get Temperatures | Printer State | read-only |
 | [`get_user_pref`](system.md#get_user_pref) | Get Sticky Preference | System | read-only |
 | [`get_wifi_signal`](state.md#get_wifi_signal) | Get Wi-Fi Signal | Printer State | read-only |
+| [`judge_flow_tiles`](calibration-photos.md#judge_flow_tiles) | Judge Flow Tiles | Calibration Photos | read-only |
+| [`judge_flow_tower`](calibration-photos.md#judge_flow_tower) | Judge Max Flow Tower | Calibration Photos | read-only |
 | [`list_sdcard_files`](files.md#list_sdcard_files) | List SD Card Files | Files | read-only |
 | [`load_filament`](filament.md#load_filament) | Load Filament | Filament & AMS | write |
 | [`open_charts`](charts.md#open_charts) | Open Telemetry Dashboard | Charts | read-only |
@@ -89,8 +101,13 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`open_plate_viewer`](files.md#open_plate_viewer) | Open Plate Viewer | Files | read-only |
 | [`pause_mqtt_session`](system.md#pause_mqtt_session) | Pause MQTT Session | System | write |
 | [`pause_print`](print-control.md#pause_print) | Pause Print | Print Control | write |
+| [`plan_calibration_tower`](print-tuning.md#plan_calibration_tower) | Plan Calibration Tower | Print Tuning | read-only |
 | [`preview_ams_mapping`](files.md#preview_ams_mapping) | Preview AMS Mapping | Files | read-only |
 | [`print_file`](files.md#print_file) | Start Print From SD Card | Files | write, destructive |
+| [`ramp_flow_tower`](print-tuning.md#ramp_flow_tower) | Ramp Flow Tower | Print Tuning | write |
+| [`rank_temperature_tower`](print-tuning.md#rank_temperature_tower) | Rank Temperature Tower Steps | Print Tuning | read-only |
+| [`read_flow_tower`](print-tuning.md#read_flow_tower) | Read Flow Tower | Print Tuning | read-only |
+| [`read_temperature_tower`](print-tuning.md#read_temperature_tower) | Read Temperature Tower Steps | Print Tuning | read-only |
 | [`refresh_nozzles`](nozzle.md#refresh_nozzles) | Refresh Nozzle Info | Nozzles | write |
 | [`refresh_sdcard`](files.md#refresh_sdcard) | Refresh SD Card Listing | Files | read-only |
 | [`remove_printer`](management.md#remove_printer) | Remove Printer | Printer Management | write, destructive |

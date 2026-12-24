@@ -2,7 +2,7 @@
 
 # REST API Reference
 
-The bambu-mcp daemon serves an HTTP API alongside MCP: 87 routes, 91 route and method pairs. Every route acts on a printer through the same live session the MCP tools use.
+The bambu-mcp daemon serves an HTTP API alongside MCP: 89 routes, 93 route and method pairs. Every route acts on a printer through the same live session the MCP tools use.
 
 **Base URL:** `http://<host>:<api_port>/api`. The port is not fixed. It comes from a shared pool that starts at 49152. Discover it with the `get_server_info` MCP tool, or by probing `GET /api/server_info` from port 49152 upward.
 
@@ -14,10 +14,10 @@ The bambu-mcp daemon serves an HTTP API alongside MCP: 87 routes, 91 route and m
 
 ## Contents
 
-- [System](#system) (33)
+- [System](#system) (34)
 - [Climate](#climate) (8)
 - [Print Control](#print-control) (9)
-- [AMS & Filament](#ams-filament) (10)
+- [AMS & Filament](#ams-filament) (11)
 - [Hardware](#hardware) (10)
 - [Files](#files) (17)
 - [Camera](#camera) (1)
@@ -208,6 +208,23 @@ Search SD card 3MF file tree by filename. ?name=&lt;filename>
 
 ---
 
+### GET /api/generated
+
+Return a page or image a show-me tool wrote: plate viewer, plate layout or job state.
+
+Query parameters:
+file: the file name from the tool's url (required)
+
+**Parameters**
+
+- `file` (string, query)
+
+**Responses**
+
+- `200`: Success
+
+---
+
 ### GET /api/health_check
 
 Return health status and full printer state.
@@ -236,7 +253,7 @@ Return health status and full printer state.
 
 ### GET /api/log_level
 
-Return the current root log level name.
+Return the server's own log level name.
 
 **Responses**
 
@@ -409,7 +426,7 @@ Returns:
 api_port       — TCP port the REST API is currently bound to
 api_url        — convenience base URL: http://localhost:{api_port}/api
 pool_start     — first port in the shared ephemeral pool (default 49152)
-pool_end       — last port in the shared ephemeral pool inclusive (default 49251)
+pool_end       — last port in the shared ephemeral pool inclusive (default 49351)
 pool_size      — total number of ports in the pool
 pool_available — number of unclaimed ports remaining
 pool_claimed   — sorted list of all currently claimed port numbers (API + camera stream servers and relays)
@@ -426,9 +443,9 @@ streams        — {printer_name: {port, url}} for each active stream
       "api_port": 49153,
       "api_url": "http://localhost:49153/api",
       "pool_start": 49152,
-      "pool_end": 49251,
-      "pool_size": 100,
-      "pool_available": 98,
+      "pool_end": 49351,
+      "pool_size": 200,
+      "pool_available": 198,
       "pool_claimed": [
         49153,
         49154
@@ -475,10 +492,9 @@ Toggle raw MQTT payload logging for a live printer session, no restart.
 Flips BambuConfig.verbose directly on the running session's config
 object (a plain mutable field bpm reads fresh on every _on_message
 call) — distinct from the bpm logger's level, which set_log_level's
-bpm_level already covers live. Both loggers and every session boot
-at ERROR/verbose=False; this and set_log_level are the only controls
-— no env var seeds either. Resets to that boot default on the next
-daemon restart (in-memory only).
+bpm_level already covers live. The bpm logger boots at ERROR and
+every session at verbose=False. Resets to that boot default on the
+next daemon restart (in-memory only).
 
 Query params: printer=&lt;name> (optional, falls back to default)
 verbose=true|false
@@ -498,9 +514,10 @@ verbose=true|false
 
 Change the runtime log level.
 
-Query params: level=DEBUG|INFO|WARNING|ERROR|CRITICAL
+Query params: level=DEBUG|INFO|WARNING, the server's own level. It can
+never hide a warning or an error.
 bpm_level=DEBUG|INFO|WARNING|ERROR|CRITICAL (optional,
-set the bpm logger independently of root)
+sets the bpm library's logger on its own)
 
 **Request body** (`application/x-www-form-urlencoded` or `application/json`)
 
@@ -1029,12 +1046,12 @@ error on the next push_status.
 
 ### POST /api/print_3mf
 
-⚠️ Start printing a .3mf file from SD card. ?filename=&platenum=&plate=AUTO|COOL_PLATE|ENG_PLATE|HOT_PLATE|TEXTURED_PLATE&use_ams=true|false&ams_mapping=&bl=true|false&flow=true|false&tl=true|false
+⚠️ Start printing a .3mf file from SD card. ?filename=&platenum=&plate=AUTO|COOL_PLATE|ENG_PLATE|HOT_PLATE|TEXTURED_PLATE&use_ams=true|false&ams_mapping=&bl=off|on|auto&flow=off|on|auto&nozzle_offset=off|on|auto&tl=true|false
 
 ⚠️ WRITE OPERATION — requires explicit user confirmation before calling.
 ⛔ BLOCKED during active prints (gcode_state RUNNING or PREPARE) — returns 409.
 Returns 400 when bpm refuses the plate, for example use_ams=false on a dual-nozzle plate
-that carries no extruder map.
+that carries no extruder map, and for a calibration value other than off, on or auto.
 
 **Request body** (`application/x-www-form-urlencoded` or `application/json`)
 
@@ -1043,9 +1060,10 @@ that carries no extruder map.
 - `platenum` (integer, example `1`): Plate number within the .3mf project (1-based).
 - `plate` (one of `"auto"`, `"cool_plate"`, `"eng_plate"`, `"hot_plate"`, `"textured_plate"`, example `TEXTURED_PLATE`): Build plate surface type.
 - `use_ams` (boolean, required, example `true`): Print from the AMS. With no ams_mapping the mapping is resolved from the loaded spools by type and colour; the request is refused (400) when a filament has no loaded match. With use_ams=false the plate's own extruder assignment picks the external holder, and a dual-nozzle plate with no extruder map is refused (400).
-- `ams_mapping` (string, required, example ``): JSON array indexed by 1-based filament id, each an absolute tray id (4-slot AMS ams_id\*4+slot, AMS HT 128+slot, -1 unused), e.g. [1,-1,128]. Omit to resolve from the loaded spools — the project file carries no usable mapping.
-- `bl` (boolean, required, example `true`): Run bed leveling before printing.
-- `flow` (boolean, required, example `false`): Run flow/extrusion calibration before printing.
+- `ams_mapping` (string, required, example ``): JSON array indexed by 1-based filament id, each an absolute tray id (4-slot AMS ams_id\*4+slot, AMS HT 128+slot, -1 unused), e.g. [1,-1,128]. An external holder (254, 255) is refused (400): send use_ams=false and no mapping. Omit to resolve from the loaded spools — the project file carries no usable mapping.
+- `bl` (one of `"off"`, `"on"`, `"auto"`, required, example `on`): Bed leveling before printing. auto runs a quick check and skips it when it is not needed. true and false still work. Default off.
+- `flow` (one of `"off"`, `"on"`, `"auto"`, required, example `off`): Flow dynamics calibration before printing. auto skips it when the filament was calibrated recently. true and false still work. Default off.
+- `nozzle_offset` (one of `"off"`, `"on"`, `"auto"`, required, example `auto`): Nozzle offset calibration before printing, on printers with two nozzles. Others ignore it. Default auto.
 - `tl` (boolean, required, example `false`): Record a timelapse of the print.
 
 **Responses**
@@ -1209,6 +1227,50 @@ Set print speed level. ?level=quiet|standard|sport|ludicrous
 
 Filament loading, unloading, spool metadata, RFID refresh, and AMS settings.
 
+### GET /api/extrusion_calibrations
+
+Read the printer's saved pressure advance (K) table and the row each tray uses.
+
+Read-only: sends the fixed extrusion_cali_get query and returns the reply. A missing
+reply is an error, never an empty table.
+
+**Parameters**
+
+- `printer` (string, query, required, example `H2D`): Printer name. Omit to use the default printer. Required. Use GET /api/default_printer to resolve the current default.
+
+**Responses**
+
+- `200`: Success
+
+    ```json
+    {
+      "calibrations": [
+        {
+          "cali_idx": 2,
+          "extruder_id": 0,
+          "filament_id": "GFB00",
+          "k_value": "0.024000",
+          "name": "Right Nozzle_HF_Bambu ABS",
+          "nozzle_diameter": "0.6",
+          "nozzle_id": "HH00-0.6"
+        }
+      ],
+      "trays": [
+        {
+          "id": 2,
+          "ams_id": 0,
+          "slot_id": 2,
+          "type": "ABS",
+          "tray_info_idx": "GFB00",
+          "cali_idx": 2,
+          "k": 0.024
+        }
+      ]
+    }
+    ```
+
+---
+
 ### POST /api/load_filament
 
 ⚠️ Load filament from an AMS slot. ?slot=&lt;0-3>&ams_id=&lt;int>
@@ -1267,13 +1329,13 @@ the printer's reply refuses within 5 s (for example while the unit is drying) an
 
 ⚠️ WRITE OPERATION — requires explicit user confirmation before calling.
 
-tray_id encoding: ams_unit_index × 4 + slot (0–3). External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
+tray_id encoding: ams_id × 4 + slot (0–3), or ams_id (128 and up) for AMS HT. External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
 cali_idx = -1 to auto-select the best matching profile for the loaded filament.
 
 **Request body** (`application/x-www-form-urlencoded` or `application/json`)
 
 - `printer` (string, required, example `H2D`): Printer name. Omit to use the default printer. Required. Use GET /api/default_printer to resolve the current default.
-- `tray_id` (integer, example `0`): Absolute tray ID: ams_unit_index × 4 + slot (0–3). External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
+- `tray_id` (integer, example `0`): Absolute tray ID: ams_id × 4 + slot (0–3), or ams_id (128 and up) for AMS HT. External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
 - `cali_idx` (integer, example `-1`): Calibration profile index to activate. Use -1 for automatic best-match.
 
 **Responses**
@@ -1348,7 +1410,7 @@ Update filament metadata for an AMS slot. ?tray_id=&lt;int>&tray_info_idx=&lt;st
 **Request body** (`application/x-www-form-urlencoded` or `application/json`)
 
 - `printer` (string, required, example `H2D`): Printer name. Omit to use the default printer. Required. Use GET /api/default_printer to resolve the current default.
-- `tray_id` (integer, example `1`): Absolute tray ID: ams_unit_index × 4 + slot (0–3). External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
+- `tray_id` (integer, example `1`): Absolute tray ID: ams_id × 4 + slot (0–3), or ams_id (128 and up) for AMS HT. External spool: 254 (single-nozzle printer, or the left holder of a dual-nozzle printer) or 255 (right holder).
 - `tray_info_idx` (string, example `GFA00`): Bambu filament catalog ID (e.g. GFA00). Use 'no_filament' to clear.
 - `tray_id_name` (string, example `Bambu PLA Basic`): Filament brand/product name label.
 - `tray_type` (string, example `PLA`): Filament type string (e.g. PLA, PETG, ABS).
@@ -2210,7 +2272,7 @@ reference_age_s       — age of reference frame in seconds, or null
 success_probability   — Bayesian print health score (0–1; 1.0 = fully healthy)
 decision_confidence   — agent's ability to assess failure given current data (0–1)
 factor_contributions  — dict of 8 Bayesian factor scores for radar chart (0–1 each)
-stable_verdict        — consensus verdict from recent analysis window, or null
+stable_verdict        — always null here: one frame cannot be steady
 stage                 — current printer stage code
 stage_name            — human-readable stage name
 stage_gated           — true when analysis is skipped due to non-printing stage
@@ -2257,7 +2319,7 @@ Error responses:
         "settings": 0.0,
         "progress": 0.29
       },
-      "stable_verdict": "clean",
+      "stable_verdict": null,
       "stage": 255,
       "stage_name": "printing",
       "stage_gated": false,

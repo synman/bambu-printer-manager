@@ -51,8 +51,10 @@ empty ``lines``, ``total_lines`` 0, and an added ``note`` string. Error:
 The log file is ``bambu-mcp.log`` in the bambu-mcp install directory (the repository
 root); ``log_path`` in the result gives its absolute path.
 
-The log file captures entries at the current runtime log level (both root and bpm boot
-fixed at ERROR; no env var sets this). Use POST /api/set_log_level?level=DEBUG&bpm_level=DEBUG
+The log file captures entries at the current log level. The server's own lines start at
+``BAMBU_MCP_LOG_LEVEL`` (default INFO) and bpm's at ERROR. To flip the level on a running
+server, write ``DEBUG`` to the switch file named by ``BAMBU_MCP_LOG_SWITCH``, or use
+POST /api/set_log_level?level=DEBUG&bpm_level=DEBUG
 for full debug output, then POST /api/set_bpm_verbose?printer=&lt;name>&verbose=true to also
 capture raw MQTT message payloads from bpm — see docs/operators-guide.md Debug-logging SOP.
 
@@ -87,9 +89,9 @@ returns the refusal naming that consequence.
 **Returns**
 
 A dict. Success: ``{"success": True, "message": "State refresh request sent to
-'<name>'."}``. Errors are ``{"error": str}``: the refusal ``"Error: user_permission must
-be True to perform this action. <consequence>"``, ``"Printer '<name>' not connected"``, or
-``"Error sending state refresh for '<name>': <exception>"``.
+'<name>'."}``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must
+be True to perform this action. <consequence>"}``, ``"Printer '<name>' not connected"``, or
+``{"error": "Error sending state refresh for '<name>': <exception>"}``.
 
 **Notes**
 
@@ -168,8 +170,8 @@ ephemeral pool anchored at port 49152 (IANA RFC 6335 Dynamic/Private range 49152
 Ports are allocated on demand and released when listeners stop.
 
 The server also registers a Zeroconf/mDNS service (`_bambu-mcp._tcp.local.`) at startup
-so non-MCP clients can discover the port without calling this tool. See
-kb_get('bambu-http-system') for the TXT record schema.
+so non-MCP clients can discover the port without calling this tool. The
+TXT record carries ``version``, ``api_url`` and ``printers``.
 
 Environment variables that control the pool:
 
@@ -249,7 +251,7 @@ session you are debugging. Undo it with ``resume_mqtt_session``.
 
 **WRITE GUARD:** unsubscribes from the printer's MQTT report topic and sets the session state to
 PAUSED, so live state stops updating. The printer configuration is retained. With
-``user_permission`` unset the tool changes nothing and returns the refusal string naming that
+``user_permission`` unset the tool changes nothing and returns the refusal, ``{"error": str}``, naming that
 consequence.
 
 **Sibling disambiguation:** ``pause_mqtt_session`` only stops the incoming telemetry and keeps
@@ -263,10 +265,9 @@ camera stream and the MQTT session while keeping the printer configured.
 
 **Returns**
 
-A string. Success: ``"MQTT session paused for '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."`` (the printer has no
-live session), or ``"Error pausing session for '<name>': <exception>"``.
+Success is a string: ``"MQTT session paused for '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}`` (the printer has no
+live session), or ``{"error": "Error pausing session for '<name>': <exception>"}``.
 
 **Notes**
 
@@ -287,8 +288,8 @@ identifier this MCP uses.
 **WRITE GUARD:** publishes a RENAME_PRINTER command (``update.name``) to the printer. It does not
 change the local identifier this MCP uses for the printer. Where the new name becomes visible
 (the printer's touchscreen, Bambu Studio) is expected behaviour that this code does not
-establish. With ``user_permission`` unset the tool changes nothing and returns the refusal
-string naming that consequence.
+establish. With ``user_permission`` unset the tool changes nothing and returns the refusal,
+``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``rename_printer`` renames the printer device itself. The local
 identifier used by this MCP is determined by the name passed to ``add_printer`` and is not
@@ -306,10 +307,9 @@ printer.
 A string on success: ``"Rename command sent to '<name>': printer display name set to
 '<new_name>'."`` (the publish call returned; delivery is not checked, since with the MQTT
 connection down the message is dropped silently, and the printer's acceptance is not
-confirmed). String errors: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"`` and ``"Error renaming printer '<name>': <exception>"``. A printer
-with no live session returns a dict instead of a string:
-``{"error": "Printer '<name>' not connected"}``.
+confirmed). Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Error renaming printer '<name>': <exception>"}``, or, for a
+printer with no live session, ``{"error": "Printer '<name>' not connected"}``.
 
 ## resume_mqtt_session
 
@@ -322,7 +322,7 @@ and live state has stopped updating.
 
 **WRITE GUARD:** re-subscribes to the printer's MQTT report topic to restart telemetry, and if the
 MQTT session thread has exited it opens a new MQTT session to the printer. With
-``user_permission`` unset the tool changes nothing and returns the refusal string naming that
+``user_permission`` unset the tool changes nothing and returns the refusal, ``{"error": str}``, naming that
 consequence.
 
 **Sibling disambiguation:** ``resume_mqtt_session`` restarts telemetry for a printer that already
@@ -336,10 +336,9 @@ resulting state without changing it.
 
 **Returns**
 
-A string. Success: ``"MQTT session resumed for '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."`` (the printer has no
-live session), or ``"Error resuming session for '<name>': <exception>"``.
+Success is a string: ``"MQTT session resumed for '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}`` (the printer has no
+live session), or ``{"error": "Error resuming session for '<name>': <exception>"}``.
 
 **Notes**
 
@@ -381,10 +380,10 @@ string.
 
 A dict. Success: ``{"success": True, "options_set": {"auto_recovery": bool, "sound":
 bool}}`` listing only the options that were passed. Errors are ``{"error": str}``: the
-refusal ``"Error: user_permission must be True to perform this action. <consequence>"``,
+refusal ``{"error": "user_permission must be True to perform this action. <consequence>"}``,
 ``"Printer '<name>' not connected"``, ``"No options specified. Provide at least one of:
-auto_recovery, sound"`` (both passed as None), or ``"Error setting print options:
-<exception>"``.
+auto_recovery, sound"`` (both passed as None), or ``{"error": "Error setting print options:
+<exception>"}``.
 
 **Notes**
 
@@ -440,7 +439,7 @@ connected. Use sparingly, since frequent calls indicate a session issue.
 
 **WRITE GUARD:** publishes ANNOUNCE_VERSION and ANNOUNCE_PUSH requests to the printer's MQTT
 request topic so it re-sends its full state. It changes no printer setting. With
-``user_permission`` unset the tool changes nothing and returns the refusal string naming that
+``user_permission`` unset the tool changes nothing and returns the refusal, ``{"error": str}``, naming that
 consequence.
 
 **Sibling disambiguation:** ``trigger_printer_refresh`` and ``force_state_refresh`` make the
@@ -455,10 +454,9 @@ only.
 
 **Returns**
 
-A string. Success: ``"Refresh triggered for '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."`` (the printer has no
-live session), or ``"Error triggering refresh for '<name>': <exception>"``.
+Success is a string: ``"Refresh triggered for '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}`` (the printer has no
+live session), or ``{"error": "Error triggering refresh for '<name>': <exception>"}``.
 
 **Notes**
 
@@ -490,6 +488,5 @@ the same file, so use it first to keep what you need.
 **Returns**
 
 ``{"success": True, "log_path": str}`` on success, where ``log_path`` is the absolute path
-of the truncated file. Errors are ``{"error": str}``: the refusal ``"Error:
-user_permission must be True to perform this action. <consequence>"``, or ``"Error
-truncating log file: <exception>"``.
+of the truncated file. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this action. <consequence>"}``, or ``{"error": "Error
+truncating log file: <exception>"}``.
