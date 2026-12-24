@@ -296,11 +296,31 @@ class AMSUserSetting(Enum):
     TRAY_READ_OPTION = 2
 
 
-class AMSHeatingState(IntEnum):
+class _AMSInfoIntEnum(IntEnum):
+    """
+    IntEnum for `ams_info` bit fields that keeps unknown firmware codes.
+
+    A code the printer reports but the enum does not define resolves to a
+    dynamic `UNKNOWN_<code>` member that keeps the raw numeric value, so an
+    unrecognized field never raises inside the message handler.
+    """
+
+    @classmethod
+    def _missing_(cls, value):
+        if not isinstance(value, int):
+            return None
+        member = int.__new__(cls, value)
+        member._name_ = f"UNKNOWN_{value}"
+        member._value_ = value
+        return member
+
+
+class AMSHeatingState(_AMSInfoIntEnum):
     """
     AMS Drying/Heater states extracted from bits 4-7 of ams_info.
     Mapped directly from BambuStudio's DryStatus enum.
     Only supported on AMS 2 Pro (N3F) and AMS HT (N3S) models.
+    Unrecognized codes resolve to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # No drying active
@@ -313,11 +333,12 @@ class AMSHeatingState(IntEnum):
     PRODUCT_TEST = 7  # Product testing mode
 
 
-class AMSDryerSubStatus(IntEnum):
+class AMSDryerSubStatus(_AMSInfoIntEnum):
     """
     AMS drying sub-status extracted from bits 22-25 of ams_info.
     Indicates the specific phase of the drying cycle.
     Mapped from BambuStudio's DrySubStatus enum.
+    Unrecognized codes resolve to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # No active drying phase
@@ -426,11 +447,12 @@ def dryerRefusalMessage(reasons: list[int]) -> str:
     return "\n".join(lines)
 
 
-class AMSDryerFanStatus(IntEnum):
+class AMSDryerFanStatus(_AMSInfoIntEnum):
     """
     AMS drying fan status extracted from bits 18-21 of ams_info.
     Two independent fans (fan1: bits 18-19, fan2: bits 20-21).
     Mapped from BambuStudio's DryFanStatus enum.
+    Unrecognized codes resolve to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # Fan is off

@@ -1616,6 +1616,7 @@ All four are extracted from the 32-bit `ams[].info` hex value (BambuStudio `DevF
   - `ERROR (5)`: Error state
   - `CANNOT_STOP_HEAT_OOC (6)`: Heat control out of control
   - `PRODUCT_TEST (7)`: Product testing mode
+  - `UNKNOWN_<code>`: Any other code the printer reports, kept with its raw value
 - **Purpose**: The dryer's heater state
 - **Reference**: BambuStudio `DryStatus` enum
 
@@ -1626,13 +1627,14 @@ All four are extracted from the 32-bit `ams[].info` hex value (BambuStudio `DevF
   - `OFF (0)`: No active drying phase
   - `HEATING (1)`: Heating phase
   - `DEHUMIDIFY (2)`: Dehumidification phase
+  - `UNKNOWN_<code>`: Any other code the printer reports (for example `UNKNOWN_4`), kept with its raw value
 - **Purpose**: Specific drying cycle phase
 - **Reference**: BambuStudio `DrySubStatus` enum
 
 #### fan1_status, fan2_status
 - **Type**: `AMSDryerFanStatus` (IntEnum)
 - **Telemetry**: `ams[].info` bits 18-19 and 20-21
-- **Valid Values**: `OFF (0)`, `ON (1)`
+- **Valid Values**: `OFF (0)`, `ON (1)`, or `UNKNOWN_<code>` for any other code with its raw value
 - **Purpose**: Drying fan states
 - **Reference**: BambuStudio `DryFanStatus` enum
 
@@ -2342,6 +2344,7 @@ Bambu Studio's dialog button ids (`DeviceErrorDialog.hpp` `ActionButton`), with 
 | 5 | ERROR | Error state |
 | 6 | CANNOT_STOP_HEAT_OOC | Heat control out of control |
 | 7 | PRODUCT_TEST | Product testing mode |
+| other | UNKNOWN_<code> | Unrecognized code, kept with its raw value |
 
 ### AMSDryerSubStatus
 **Source**: `src/bpm/bambutools.py`
@@ -2352,6 +2355,7 @@ Bambu Studio's dialog button ids (`DeviceErrorDialog.hpp` `ActionButton`), with 
 | 0 | OFF | No active drying phase |
 | 1 | HEATING | Heating phase of drying |
 | 2 | DEHUMIDIFY | Dehumidification phase |
+| other | UNKNOWN_<code> | Unrecognized code, kept with its raw value |
 
 ### AMSDryerFanStatus
 **Source**: `src/bpm/bambutools.py`
@@ -2361,6 +2365,7 @@ Bambu Studio's dialog button ids (`DeviceErrorDialog.hpp` `ActionButton`), with 
 |-------|------|-------------|
 | 0 | OFF | Fan is off |
 | 1 | ON | Fan is running |
+| other | UNKNOWN_<code> | Unrecognized code, kept with its raw value |
 
 ### ExtruderInfoState
 **Source**: `src/bpm/bambutools.py`
