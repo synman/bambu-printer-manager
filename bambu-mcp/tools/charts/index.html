@@ -14,7 +14,7 @@
         <link rel="prev" href="../snapshots/">
       
       
-        <link rel="next" href="../../rest-api/">
+        <link rel="next" href="../calibration-photos/">
       
       
         
@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1773,6 +1801,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2006,11 +2118,9 @@ SVGs from 16-inch-wide figures carrying up to an hour of plotted points; several
 hundred KB is typical, estimated rather than measured), so it suits the
 <code>/api/charts</code> HTTP route or a human-facing consumer; an agent should call
 <code>open_charts</code> or <code>get_monitoring_series</code> instead of pulling it into context.
-This tool never returns a dict: when no telemetry collector exists for the printer
-(the printer was not configured when the server started) it returns a short HTML
-error page
-(<code>&lt;html&gt;&lt;body style=...&gt;&lt;h2&gt;Printer '&lt;name&gt;' not connected&lt;/h2&gt;&lt;/body&gt;&lt;/html&gt;</code>)
-instead. It writes no file and opens no browser.</p>
+When no telemetry collector exists for the printer (the printer was not configured when the
+server started) it returns <code>{"error": "not_connected"}</code>.
+It writes no file and opens no browser.</p>
 <p><strong>Notes</strong></p>
 <p>History windows, reset behavior and health-data timing are the same as described in
 <code>open_charts</code> Notes.</p>

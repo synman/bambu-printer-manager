@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1883,6 +1911,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2075,8 +2187,10 @@ empty <code>lines</code>, <code>total_lines</code> 0, and an added <code>note</c
 <p><strong>Notes</strong></p>
 <p>The log file is <code>bambu-mcp.log</code> in the bambu-mcp install directory (the repository
 root); <code>log_path</code> in the result gives its absolute path.</p>
-<p>The log file captures entries at the current runtime log level (both root and bpm boot
-fixed at ERROR; no env var sets this). Use POST /api/set_log_level?level=DEBUG&amp;bpm_level=DEBUG
+<p>The log file captures entries at the current log level. The server's own lines start at
+<code>BAMBU_MCP_LOG_LEVEL</code> (default INFO) and bpm's at ERROR. To flip the level on a running
+server, write <code>DEBUG</code> to the switch file named by <code>BAMBU_MCP_LOG_SWITCH</code>, or use
+POST /api/set_log_level?level=DEBUG&amp;bpm_level=DEBUG
 for full debug output, then POST /api/set_bpm_verbose?printer=&lt;name&gt;&amp;verbose=true to also
 capture raw MQTT message payloads from bpm — see docs/operators-guide.md Debug-logging SOP.</p>
 <p>This tool returns its dict as-is and does not itself gzip+base64 compress the response.
@@ -2102,9 +2216,9 @@ returns the refusal naming that consequence.</p>
 </ul>
 <p><strong>Returns</strong></p>
 <p>A dict. Success: <code>{"success": True, "message": "State refresh request sent to
-'&lt;name&gt;'."}</code>. Errors are <code>{"error": str}</code>: the refusal <code>"Error: user_permission must
-be True to perform this action. &lt;consequence&gt;"</code>, <code>"Printer '&lt;name&gt;' not connected"</code>, or
-<code>"Error sending state refresh for '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+'&lt;name&gt;'."}</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must
+be True to perform this action. &lt;consequence&gt;"}</code>, <code>"Printer '&lt;name&gt;' not connected"</code>, or
+<code>{"error": "Error sending state refresh for '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The tool calls printer.refresh(), which publishes ANNOUNCE_VERSION and ANNOUNCE_PUSH via
 MQTT, but only while the BPM service state is CONNECTED. In any other state (for example
@@ -2135,7 +2249,7 @@ no AMS. To detect a missing value test for the empty string, not None; call
 URL (the REST API base URL is http://localhost:{api_port}/api), or to see which ports the
 shared pool has claimed.</p>
 <p><strong>Sibling disambiguation:</strong> <code>get_server_info</code> reports server-wide port usage, including every
-active MJPEG camera stream. <code>get_stream_url</code> returns the camera stream details for one
+active camera stream server. <code>get_stream_url</code> returns the camera stream details for one
 named printer.</p>
 <p><strong>Args:</strong> none.</p>
 <p><strong>Parameters:</strong> none.</p>
@@ -2152,18 +2266,18 @@ named printer.</p>
   when a claimed port lies outside the pool range (for example an out-of-range
   <code>BAMBU_API_PORT</code>).</li>
 <li><code>pool_claimed</code>: sorted list of all currently claimed port numbers (the REST API port
-  plus all active MJPEG stream ports).</li>
-<li><code>stream_count</code>: number of active MJPEG camera streams.</li>
+  plus all active stream server and camera relay ports).</li>
+<li><code>stream_count</code>: number of active camera stream servers.</li>
 <li><code>streams</code>: dict of <code>{printer_name: {port, url}}</code> for each active stream.</li>
 </ul>
 <p>On failure: <code>{"error": "Error retrieving server info: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
-<p>The bambu-mcp HTTP REST API and all MJPEG camera stream servers draw ports from a shared
+<p>The bambu-mcp HTTP REST API and all camera stream servers and their relays draw ports from a shared
 ephemeral pool anchored at port 49152 (IANA RFC 6335 Dynamic/Private range 49152-65535).
 Ports are allocated on demand and released when listeners stop.</p>
 <p>The server also registers a Zeroconf/mDNS service (<code>_bambu-mcp._tcp.local.</code>) at startup
-so non-MCP clients can discover the port without calling this tool. See
-kb_get('bambu-http-system') for the TXT record schema.</p>
+so non-MCP clients can discover the port without calling this tool. The
+TXT record carries <code>version</code>, <code>api_url</code> and <code>printers</code>.</p>
 <p>Environment variables that control the pool:</p>
 <ul>
 <li><code>BAMBU_PORT_POOL_START</code>: override pool start (default 49152).</li>
@@ -2222,7 +2336,7 @@ nothing is stored. Error shape: <code>{"error": "Error reading preference: &lt;e
 session you are debugging. Undo it with <code>resume_mqtt_session</code>.</p>
 <p><strong>WRITE GUARD:</strong> unsubscribes from the printer's MQTT report topic and sets the session state to
 PAUSED, so live state stops updating. The printer configuration is retained. With
-<code>user_permission</code> unset the tool changes nothing and returns the refusal string naming that
+<code>user_permission</code> unset the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that
 consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>pause_mqtt_session</code> only stops the incoming telemetry and keeps
 the configuration; <code>resume_mqtt_session</code> reverses it. <code>disconnect_printer</code> tears down the
@@ -2233,10 +2347,9 @@ camera stream and the MQTT session while keeping the printer configured.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the operator approves pausing this printer's telemetry.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"MQTT session paused for '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code> (the printer has no
-live session), or <code>"Error pausing session for '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"MQTT session paused for '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code> (the printer has no
+live session), or <code>{"error": "Error pausing session for '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Telemetry is the continuous stream of printer state updates (temperatures, fan speeds,
 print progress) received over MQTT. While paused, tools that read live state
@@ -2250,8 +2363,8 @@ identifier this MCP uses.</p>
 <p><strong>WRITE GUARD:</strong> publishes a RENAME_PRINTER command (<code>update.name</code>) to the printer. It does not
 change the local identifier this MCP uses for the printer. Where the new name becomes visible
 (the printer's touchscreen, Bambu Studio) is expected behaviour that this code does not
-establish. With <code>user_permission</code> unset the tool changes nothing and returns the refusal
-string naming that consequence.</p>
+establish. With <code>user_permission</code> unset the tool changes nothing and returns the refusal,
+<code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>rename_printer</code> renames the printer device itself. The local
 identifier used by this MCP is determined by the name passed to <code>add_printer</code> and is not
 changed here. <code>rename_sdcard_file</code> renames a file on the printer's SD card, not the
@@ -2266,10 +2379,9 @@ printer.</p>
 <p>A string on success: <code>"Rename command sent to '&lt;name&gt;': printer display name set to
 '&lt;new_name&gt;'."</code> (the publish call returned; delivery is not checked, since with the MQTT
 connection down the message is dropped silently, and the printer's acceptance is not
-confirmed). String errors: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code> and <code>"Error renaming printer '&lt;name&gt;': &lt;exception&gt;"</code>. A printer
-with no live session returns a dict instead of a string:
-<code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
+confirmed). Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Error renaming printer '&lt;name&gt;': &lt;exception&gt;"}</code>, or, for a
+printer with no live session, <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
 <h2 id="resume_mqtt_session">resume_mqtt_session</h2>
 <p><strong>Resume MQTT Session</strong> · write · needs <code>user_permission=True</code></p>
 <p>Resume a paused MQTT session for the named printer.</p>
@@ -2277,7 +2389,7 @@ with no live session returns a dict instead of a string:
 and live state has stopped updating.</p>
 <p><strong>WRITE GUARD:</strong> re-subscribes to the printer's MQTT report topic to restart telemetry, and if the
 MQTT session thread has exited it opens a new MQTT session to the printer. With
-<code>user_permission</code> unset the tool changes nothing and returns the refusal string naming that
+<code>user_permission</code> unset the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that
 consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>resume_mqtt_session</code> restarts telemetry for a printer that already
 has a session object; <code>pause_mqtt_session</code> is its opposite. <code>get_session_status</code> reads the
@@ -2288,10 +2400,9 @@ resulting state without changing it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the operator approves resuming or reconnecting this printer's MQTT session.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"MQTT session resumed for '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code> (the printer has no
-live session), or <code>"Error resuming session for '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"MQTT session resumed for '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code> (the printer has no
+live session), or <code>{"error": "Error resuming session for '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The success string is returned once the resume call completes without raising; it does not
 confirm that the session reached CONNECTED. Call <code>get_session_status</code> to check. If the
@@ -2323,10 +2434,10 @@ string.</p>
 <p><strong>Returns</strong></p>
 <p>A dict. Success: <code>{"success": True, "options_set": {"auto_recovery": bool, "sound":
 bool}}</code> listing only the options that were passed. Errors are <code>{"error": str}</code>: the
-refusal <code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
+refusal <code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
 <code>"Printer '&lt;name&gt;' not connected"</code>, <code>"No options specified. Provide at least one of:
-auto_recovery, sound"</code> (both passed as None), or <code>"Error setting print options:
-&lt;exception&gt;"</code>.</p>
+auto_recovery, sound"</code> (both passed as None), or <code>{"error": "Error setting print options:
+&lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Calls printer.set_print_option(PrintOption, bool) once per option provided, auto_recovery
 first and then sound. If the second call raises, only the error dict is returned: the
@@ -2366,7 +2477,7 @@ one back.</p>
 connected. Use sparingly, since frequent calls indicate a session issue.</p>
 <p><strong>WRITE GUARD:</strong> publishes ANNOUNCE_VERSION and ANNOUNCE_PUSH requests to the printer's MQTT
 request topic so it re-sends its full state. It changes no printer setting. With
-<code>user_permission</code> unset the tool changes nothing and returns the refusal string naming that
+<code>user_permission</code> unset the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that
 consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>trigger_printer_refresh</code> and <code>force_state_refresh</code> make the
 same <code>printer.refresh()</code> call and differ only in return shape: this one returns a string,
@@ -2378,10 +2489,9 @@ only.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the operator approves sending the refresh requests to the printer.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Refresh triggered for '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code> (the printer has no
-live session), or <code>"Error triggering refresh for '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Refresh triggered for '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code> (the printer has no
+live session), or <code>{"error": "Error triggering refresh for '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The tool calls printer.refresh(), which re-requests all state from the printer, but
 printer.refresh() publishes only while the BPM service state is CONNECTED. In any other
@@ -2403,9 +2513,8 @@ the same file, so use it first to keep what you need.</p>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>{"success": True, "log_path": str}</code> on success, where <code>log_path</code> is the absolute path
-of the truncated file. Errors are <code>{"error": str}</code>: the refusal <code>"Error:
-user_permission must be True to perform this action. &lt;consequence&gt;"</code>, or <code>"Error
-truncating log file: &lt;exception&gt;"</code>.</p>
+of the truncated file. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>, or <code>{"error": "Error
+truncating log file: &lt;exception&gt;"}</code>.</p>
 
 
 

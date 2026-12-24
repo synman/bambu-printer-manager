@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1817,6 +1845,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1970,7 +2082,7 @@ with no existence check (the previous access_code is not recoverable), and the n
 replaces the existing one: the old MQTT session is stopped first, so it is a restart with no
 orphaned client, but telemetry and control are briefly interrupted (an active print is not
 cancelled). With <code>user_permission</code> unset the tool changes nothing (no credential is saved,
-no session is started) and returns the refusal string naming that consequence.</p>
+no session is started) and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>add_printer</code> writes all three credentials and starts a session.
 <code>update_printer_credentials</code> changes only the fields you pass for an already-configured
 printer and restarts its session cleanly. <code>start_printer</code> reconnects a configured printer
@@ -1985,32 +2097,29 @@ adds one.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the user has explicitly approved adding this printer and overwriting any credentials already stored under <code>name</code>.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code> in every case, never a dict. Success: <code>"Printer '&lt;name&gt;' added and session
-started."</code>. Errors: <code>"Error saving credentials for '&lt;name&gt;': &lt;detail&gt;"</code> when the
-credential store write fails; <code>"Credentials saved for '&lt;name&gt;' but session failed to
-start: &lt;detail&gt;"</code> when the credentials were saved but the session could not start (no
+<p>Success is a <code>str</code>: <code>"Printer '&lt;name&gt;' added and session
+started."</code>. Errors: <code>{"error": "Error saving credentials for '&lt;name&gt;': &lt;detail&gt;"}</code> when the
+credential store write fails. <code>{"error": "Credentials saved for '&lt;name&gt;' but session failed to
+start: &lt;detail&gt;"}</code> when the credentials were saved but the session could not start (no
 session is left registered for the name, so a printer that had one has none now).
-Refused (<code>user_permission</code> False): <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>.</p>
+Refused (<code>user_permission</code> False): <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The success string means a session was launched, not that the printer is reachable: an
 unreachable ip still returns it, with the session left in QUIT and no automatic retry.
-Confirm with <code>get_printer_connection_status</code>. A printer added at runtime gets an MQTT
-session and the live-state tools, but telemetry collection and the job health monitor are
-registered only at server startup. Until the MCP server restarts, the monitoring and
-chart tools (<code>get_monitoring_data</code>, <code>get_monitoring_history</code>, <code>get_monitoring_series</code>,
-<code>open_charts</code>) report it as not connected, and <code>open_job_state</code> and the cached side
-of <code>analyze_active_job</code> have no monitor results.</p>
+Confirm with <code>get_printer_connection_status</code>. Telemetry collection and the job health
+monitor start on the printer's first update, so until it has answered once the monitoring
+and chart tools report it as not connected.</p>
 <h2 id="disconnect_printer">disconnect_printer</h2>
 <p><strong>Disconnect Printer</strong> · write · needs <code>user_permission=True</code></p>
 <p>Disconnect a printer's camera stream and MQTT session, keeping it configured.</p>
 <p><strong>WHEN to use:</strong> take a printer offline from this server (stop its telemetry and camera stream)
 while keeping its credentials so it can be reconnected later without re-entering them.</p>
-<p><strong>WRITE GUARD:</strong> stops the printer's MJPEG camera stream (if running), then stops its MQTT
+<p><strong>WRITE GUARD:</strong> stops the printer's camera stream and relay (if running), then stops its MQTT
 session, in that order, mirroring server._shutdown(). Live telemetry and every tool that
 needs a session stop working for this printer until <code>start_printer</code> reconnects it. An
 active print is not cancelled. With <code>user_permission</code> unset the tool changes nothing and
-returns the refusal string naming that consequence. A name that is not configured is refused
+returns the refusal, <code>{"error": str}</code>, naming that consequence. A name that is not configured is refused
 and nothing is stopped.</p>
 <p><strong>Sibling disambiguation:</strong> <code>disconnect_printer</code> tears the session down and keeps the credentials;
 <code>start_printer</code> reverses it. <code>remove_printer</code> also deletes the credentials.
@@ -2022,19 +2131,19 @@ and nothing is stopped.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the user has explicitly approved disconnecting this printer's camera stream and MQTT session.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code> in every case, never a dict. Success: <code>"Printer '&lt;name&gt;' disconnected.
+<p>Success is a <code>str</code>: <code>"Printer '&lt;name&gt;' disconnected.
 Configuration retained; use start_printer('&lt;name&gt;') to reconnect."</code> (returned even when
 the configured printer had no session or stream, and even if stopping the stream raised,
-which is only logged). Errors: <code>"Error: Printer '&lt;name&gt;' is not configured."</code> when <code>name</code>
-has no configuration. Refused (<code>user_permission</code> False): <code>"Error: user_permission must
-be True to perform this action. &lt;consequence&gt;"</code>.</p>
+which is only logged). Errors: <code>{"error": "Printer '&lt;name&gt;' is not configured."}</code> when <code>name</code>
+has no configuration. Refused (<code>user_permission</code> False): <code>{"error": "user_permission must
+be True to perform this action. &lt;consequence&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p><code>start_printer</code> restores the MQTT session but NOT the camera stream this tool stopped;
-call <code>start_stream</code> for that. The disconnect is in-memory only: the printer stays
-configured, so the next server restart starts its session again. The per-printer job
+call <code>start_stream</code> for that. The disconnect is remembered: the server keeps the printer
+disconnected across restarts (<code>~/.bambu-mcp/connection_&lt;name&gt;.json</code>) until
+<code>start_printer</code> or <code>add_printer</code> connects it again. The per-printer job
 monitor is NOT stopped: camera.job_monitor exposes only a global stop_all(), no per-printer
-stop, so it keeps running. That applies only to printers registered at server startup; one
-added later with <code>add_printer</code> has no monitor.</p>
+stop, so it keeps running and does nothing until the printer is back.</p>
 <h2 id="get_configured_printers">get_configured_printers</h2>
 <p><strong>List Configured Printers</strong> · read-only</p>
 <p>List every configured printer name with a session flag for each.</p>
@@ -2098,7 +2207,7 @@ a printer that was sold, replaced, or added under the wrong name.</p>
 <p><strong>WRITE GUARD:</strong> stops the printer's MQTT session and permanently deletes its stored ip, serial
 and access_code and its entry in the configured printer list; re-adding it later needs all
 three values again. The physical printer is not affected. With <code>user_permission</code> unset the
-tool changes nothing and returns the refusal string naming that consequence (checked before
+tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence (checked before
 anything else, so it is returned even for a name that is not configured). A name that is not
 configured is also refused with nothing stopped or deleted.</p>
 <p><strong>Sibling disambiguation:</strong> <code>remove_printer</code> deletes the configuration for good and stops only
@@ -2110,13 +2219,12 @@ the credentials, and <code>start_printer</code> reconnects it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the user has explicitly approved permanently deleting this printer's stored credentials.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code> in every case, never a dict. Success: <code>"Printer '&lt;name&gt;' removed and credentials
-deleted."</code>. Errors: <code>"Error: Printer '&lt;name&gt;' is not configured."</code> when <code>name</code> has no
-configuration (nothing is stopped or deleted); <code>"Session stopped for '&lt;name&gt;' but error
-deleting credentials: &lt;detail&gt;"</code>. Refused (<code>user_permission</code> False): <code>"Error:
-user_permission must be True to perform this action. &lt;consequence&gt;"</code>.</p>
+<p>Success is a <code>str</code>: <code>"Printer '&lt;name&gt;' removed and credentials
+deleted."</code>. Errors: <code>{"error": "Printer '&lt;name&gt;' is not configured."}</code> when <code>name</code> has no
+configuration (nothing is stopped or deleted). <code>{"error": "Session stopped for '&lt;name&gt;' but error
+deleting credentials: &lt;detail&gt;"}</code>. Refused (<code>user_permission</code> False): <code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
-<p>Only the MQTT session is stopped. A running MJPEG camera stream is left running (it
+<p>Only the MQTT session is stopped. A running camera stream is left running (it
 captured the ip and access code when it started, so it keeps serving after the credentials
 are deleted; call <code>stop_stream</code> first), and the per-printer job monitor and its collected
 telemetry are neither stopped nor cleared.</p>
@@ -2130,8 +2238,8 @@ object already exists it is stopped first and then started again, so the call is
 restart and normally leaves no orphaned MQTT client. (If stopping the old session raises, the
 error is only logged and the session object is dropped regardless, which can leave the
 previous client's threads running.) Telemetry is briefly interrupted during a restart. With
-<code>user_permission</code> unset the tool changes nothing and returns the refusal
-string naming that consequence.</p>
+<code>user_permission</code> unset the tool changes nothing and returns the refusal,
+<code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>start_printer</code> reconnects an already-configured printer using its
 stored credentials. <code>add_printer</code> configures a NEW printer (and saves credentials).
 <code>resume_mqtt_session</code> un-pauses a session that <code>pause_mqtt_session</code> suspended, without
@@ -2142,13 +2250,13 @@ rebuilding it. <code>disconnect_printer</code> is the inverse of this tool.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the user has explicitly approved starting or restarting this printer's MQTT session.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code> in every case, never a dict. Success: <code>"Printer '&lt;name&gt;' session started."</code> or
+<p>Success is a <code>str</code>: <code>"Printer '&lt;name&gt;' session started."</code> or
 <code>"Printer '&lt;name&gt;' session restarted."</code> (when a session already existed). Errors:
-<code>"Error: Printer '&lt;name&gt;' is not configured."</code> when <code>name</code> has no configuration;
-<code>"Error starting session for '&lt;name&gt;': &lt;detail&gt;"</code> for credential, session-construction
+<code>{"error": "Printer '&lt;name&gt;' is not configured."}</code> when <code>name</code> has no configuration;
+<code>{"error": "Error starting session for '&lt;name&gt;': &lt;detail&gt;"}</code> for credential, session-construction
 or session-start failures (the library raising from <code>start_session</code>), never for an
-unreachable host; a failed start leaves no session registered. Refused (<code>user_permission</code> False): <code>"Error: user_permission must be True
-to perform this action. &lt;consequence&gt;"</code>.</p>
+unreachable host; a failed start leaves no session registered. Refused (<code>user_permission</code> False): <code>{"error": "user_permission must be True
+to perform this action. &lt;consequence&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The success string means the session object was created and a connection attempt was made.
 An unreachable host or wrong ip does NOT produce an error: the library catches the connect
@@ -2164,8 +2272,8 @@ must be corrected, and only some of the three values need to change.</p>
 (omitted fields keep their current values) and restarts the printer's MQTT session so the new
 values take effect. A restart does NOT cancel an active print: the printer keeps printing
 autonomously while the session reconnects, but telemetry and control are unavailable until
-it does. With <code>user_permission</code> unset the tool changes nothing and returns the refusal
-string naming that consequence.</p>
+it does. With <code>user_permission</code> unset the tool changes nothing and returns the refusal,
+<code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>update_printer_credentials</code> edits selected fields of a printer that
 already has complete credentials. <code>add_printer</code> writes all three credentials from scratch
 (and overwrites without a check). <code>start_printer</code> reconnects without changing any credential.</p>
@@ -2178,17 +2286,17 @@ already has complete credentials. <code>add_printer</code> writes all three cred
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True only after the user has explicitly approved changing this printer's stored credentials and restarting its session.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code> in every case, never a dict. Success: <code>"Credentials updated and session
+<p>Success is a <code>str</code>: <code>"Credentials updated and session
 restarted for '&lt;name&gt;'."</code> (the old session was stopped and a new one launched; this does
 not confirm the new credentials authenticate or the printer is reachable). Errors:
-<code>"Error: &lt;detail&gt;"</code> when the printer has no complete
-stored credentials (not configured); <code>"Error updating credentials for '&lt;name&gt;': &lt;detail&gt;"</code>
-when the credential store write fails; <code>"Credentials updated for '&lt;name&gt;' but session
-restart failed: &lt;detail&gt;"</code> when the credentials were saved but launching the session
+<code>{"error": "&lt;detail&gt;"}</code> when the printer has no complete
+stored credentials (not configured); <code>{"error": "Error updating credentials for '&lt;name&gt;': &lt;detail&gt;"}</code>
+when the credential store write fails. <code>{"error": "Credentials updated for '&lt;name&gt;' but session
+restart failed: &lt;detail&gt;"}</code> when the credentials were saved but launching the session
 raised (credential lookup, session construction or session start failure; an unreachable
 ip does not); no session is left registered then.
-Refused (<code>user_permission</code> False): <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>.</p>
+Refused (<code>user_permission</code> False): <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>An unreachable ip leaves the new session in QUIT with no automatic retry and still returns
 success. Confirm with <code>get_printer_connection_status</code> (connected=True), and call

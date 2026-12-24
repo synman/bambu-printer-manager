@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1839,6 +1867,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1996,7 +2108,7 @@
 canceled") before starting a new print.</p>
 <p><strong>WRITE GUARD:</strong> sends two MQTT commands that reset the printer's print_error value and
 acknowledge the error dialog. With <code>user_permission</code> unset the tool changes nothing and
-returns the refusal string naming that consequence.</p>
+returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>get_hms_errors</code> only reads the current HMS errors and the raw
 print_error code and changes nothing; <code>clear_print_error</code> sends the commands that dismiss
 the error. It does not resume or restart a job (see <code>resume_print</code>).</p>
@@ -2008,10 +2120,10 @@ the error. It does not resume or restart a job (see <code>resume_print</code>).<
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves clearing the error.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"clear_print_error command sent to '&lt;name&gt;' (print_error=&lt;n&gt;)."</code>.
-Errors are strings starting with <code>"Error"</code>: the refusal <code>"Error: user_permission must
-be True to perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not
-connected."</code>, or <code>"Error clearing print error on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"clear_print_error command sent to '&lt;name&gt;' (print_error=&lt;n&gt;)."</code>.
+Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must
+be True to perform this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not
+connected."}</code>, or <code>{"error": "Error clearing print error on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The tool sends TWO commands, matching the protocol BambuStudio uses when dismissing an
 error dialog. (1) clean_print_error clears the print_error value on the printer; the
@@ -2026,7 +2138,7 @@ re-raises print_error on every push_status until it receives this signal.</p>
 a problem, with the intent to continue the same job afterwards.</p>
 <p><strong>WRITE GUARD:</strong> sends a pause command over MQTT that halts the running print job; the printer
 finishes the current move before stopping. With <code>user_permission</code> unset the tool changes
-nothing and returns the refusal string naming that consequence.</p>
+nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>pause_print</code> is reversible with <code>resume_print</code>; <code>stop_print</code>
 cancels the job and it cannot be resumed. <code>send_ams_control_command</code> with cmd 'PAUSE'
 pauses the AMS feed rather than the print job.</p>
@@ -2036,10 +2148,9 @@ pauses the AMS feed rather than the print job.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves pausing the print.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Pause command sent to '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error pausing '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Pause command sent to '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error pausing '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <h2 id="resume_print">resume_print</h2>
 <p><strong>Resume Print</strong> · write · needs <code>user_permission=True</code></p>
 <p>Resume a paused print job on the named printer.</p>
@@ -2049,7 +2160,7 @@ malfunction) after the underlying condition is fixed. Has no effect if the print
 The stage names and codes are bpm's; <code>get_job_info</code> lists them under <code>stage_id</code>.</p>
 <p><strong>WRITE GUARD:</strong> sends a resume command over MQTT that restarts the paused job, so the toolhead
 starts moving again. With <code>user_permission</code> unset the tool changes nothing and returns the
-refusal string naming that consequence.</p>
+refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> for AMS-triggered pauses (filament runout stg_cur=6, or an active AMS
 HMS error) use <code>send_ams_control_command</code> with cmd 'RESUME' instead; it unblocks the AMS
 feed and resumes the print in one operation. <code>pause_print</code> is the opposite action.</p>
@@ -2059,23 +2170,20 @@ feed and resumes the print in one operation. <code>pause_print</code> is the opp
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves resuming the print.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Resume command sent to '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error resuming '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
-<p><strong>Notes</strong></p>
-<p>See kb_get('bambu-pause-state-recovery') for the full pause-cause decision table.</p>
+<p>Success is a string: <code>"Resume command sent to '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error resuming '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <h2 id="select_extrusion_calibration">select_extrusion_calibration</h2>
 <p><strong>Select Extrusion Calibration</strong> · write · needs <code>user_permission=True</code></p>
 <p>Select an extrusion calibration profile for a specific filament spool.</p>
-<p><strong>WHEN to use:</strong> switch which saved extrusion (flow) calibration profile a filament slot uses,
+<p><strong>WHEN to use:</strong> switch which saved extrusion (K, pressure advance) calibration profile a filament slot uses,
 typically when the printer is idle and a spool has more than one saved profile.</p>
 <p><strong>WRITE GUARD:</strong> sends an MQTT command that selects which saved extrusion (k-factor, flow
 dynamics) calibration profile the printer uses for the chosen tray.
 There is no active-print guard: using this tool while a print is active (gcode_state
-RUNNING/PREPARE) may interfere with the active job's flow settings, so prefer calling it only
+RUNNING/PREPARE) may interfere with the active job's K value, so prefer calling it only
 when the printer is idle. With <code>user_permission</code> unset the tool changes nothing and returns
-the refusal string naming that consequence.</p>
+the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>select_extrusion_calibration</code> picks among saved calibration
 profiles only; <code>set_ams_filament_setting</code> changes the slot's filament identity fields, and
 <code>get_spool_info</code> (read-only) lists the loaded filaments and their tray_ids to use here.</p>
@@ -2083,20 +2191,20 @@ profiles only; <code>set_ams_filament_setting</code> changes the slot's filament
 <ul>
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
 <li><code>tray_id</code> (integer, required): The absolute tray identifier for the filament slot to calibrate, computed per AMS type from the hardware ams_id read live from <code>get_ams_units</code> (never hardcode): - 4-slot AMS (ams_id &lt; 128): tray_id = ams_id * 4 + slot_id. AMS 2 Pro ams_id=0, slot 1 → 1; a second unit ams_id=1, slot 0 → 4. - AMS HT (ams_id &gt;= 128): tray_id = ams_id + slot_id. ams_id=128, slot 0 → 128. - External spool holder → 254 (the only holder on a single-nozzle printer, the LEFT holder on a dual-nozzle printer); the RIGHT holder is 255. <code>unit_index * 4 + slot_id</code> is wrong for AMS HT. For an AMS HT tray_id the printer library derives the command's ams_id as floor(tray_id / 4) (32 for 128); this is not verified against firmware.</li>
-<li><code>cali_idx</code> (integer, default <code>-1</code>): The index of the saved calibration profile to activate. -1 (default) selects the default profile (bpm: "defaults to -1 (the default profile)"); whether the printer instead auto-selects a best match for the loaded filament is not established by this code. Use <code>get_spool_info</code> to see currently loaded filaments and their tray_ids before calling this.</li>
+<li><code>cali_idx</code> (integer, default <code>-1</code>): The index of the saved calibration profile to activate. -1 (default) selects the default profile (bpm: "defaults to -1 (the default profile)"); whether the printer instead auto-selects a best match for the loaded filament is not established by this code. Call <code>get_extrusion_calibrations</code> first: it lists the valid <code>cali_idx</code> rows with their K value, filament and nozzle, and the row each tray uses now. <code>get_spool_info</code> shows the loaded filaments and their tray ids.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves changing the calibration.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Extrusion calibration profile selected for tray_id &lt;n&gt;
-(cali_idx=&lt;m&gt;) on '&lt;name&gt;'."</code>. Errors are strings starting with <code>"Error"</code>: the refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, or <code>"Error selecting extrusion calibration
-profile on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Extrusion calibration profile selected for tray_id &lt;n&gt;
+(cali_idx=&lt;m&gt;) on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or <code>{"error": "Error selecting extrusion calibration
+profile on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Bambu printers can store multiple extrusion calibration profiles per filament slot.
-Extrusion calibration (also called flow calibration) tunes the amount of filament pushed
-through the nozzle so the printed lines match the intended dimensions. The refusal string
-describes the change as altering the flow rate applied to the filament.</p>
+The profile selected here is the K (pressure advance, flow dynamics) value, which times the
+extrusion pressure at speed changes. It is not the flow ratio or flow rate, which this tool
+does not change.</p>
 <h2 id="send_gcode">send_gcode</h2>
 <p><strong>Send G-code</strong> · write, destructive · needs <code>user_permission=True</code></p>
 <p>Send one or more raw G-code commands to the printer.</p>
@@ -2106,7 +2214,7 @@ fan) prefer the dedicated tools instead.</p>
 <p><strong>WRITE GUARD:</strong> sends raw G-code that the printer applies immediately to the hardware,
 bypassing all print-job safety checks. Incorrect commands can crash the toolhead, damage the
 printer, or trigger a fault. With <code>user_permission</code> unset the tool changes nothing and
-returns the refusal string naming that consequence. It is also blocked during active prints,
+returns the refusal, <code>{"error": str}</code>, naming that consequence. It is also blocked during active prints,
 judged from the last telemetry this server received: it blocks only when gcode_state reads
 RUNNING or PREPARE, and does NOT block when the state is empty or unreadable (before the
 first status report, or while the MQTT session is paused and the cached state is stale).
@@ -2123,12 +2231,12 @@ subject to the active-print block.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves sending the G-code.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"G-code sent to '&lt;name&gt;'."</code>. Errors are strings: the refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, the active-print block <code>"Blocked: '&lt;name&gt;'
+<p>Success is a string: <code>"G-code sent to '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, the active-print block, <code>{"error": "Blocked: '&lt;name&gt;'
 is currently &lt;RUNNING|PREPARE&gt;. send_gcode is not safe while a print is active. Wait for
-the print to finish, pause it first, or cancel it."</code>, or <code>"Error sending G-code to
-'&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+the print to finish, pause it first, or cancel it."}</code>, or <code>{"error": "Error sending G-code to
+'&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <h2 id="set_print_option">set_print_option</h2>
 <p><strong>Set Print Option</strong> · write · needs <code>user_permission=True</code></p>
 <p>Enable or disable a print option on the named printer.</p>
@@ -2136,7 +2244,7 @@ the print to finish, pause it first, or cancel it."</code>, or <code>"Error send
 auto recovery after a power loss or the AMS filament tangle detector.</p>
 <p><strong>WRITE GUARD:</strong> sends an MQTT command that changes the named option on the printer, which
 changes how the printer reacts to faults, runouts and events. With <code>user_permission</code> unset
-the tool changes nothing and returns the refusal string naming that consequence. The printer
+the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence. The printer
 library builds the MQTT payload from a shared, accumulating command template, so each call
 also re-sends every print option set earlier in this server process (and, once auto_recovery
 has been set, its <code>option</code> field), possibly re-applying a value since changed at the
@@ -2154,11 +2262,11 @@ control, use <code>set_nozzle_clumping_detection</code> and <code>set_air_printi
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves changing the option.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Option '&lt;option&gt;' set to &lt;enabled&gt; on '&lt;name&gt;'."</code>. Errors are
-strings starting with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to
-perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>,
-<code>"Error: Unknown option '&lt;option&gt;'. Supported: [...]"</code>, or <code>"Error setting option on
-'&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Option '&lt;option&gt;' set to &lt;enabled&gt; on '&lt;name&gt;'."</code>. Errors are
+<code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to
+perform this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>,
+<code>{"error": "Unknown option '&lt;option&gt;'. Supported: [...]"}</code>, or <code>{"error": "Error setting option on
+'&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <h2 id="set_print_speed">set_print_speed</h2>
 <p><strong>Set Print Speed</strong> · write · needs <code>user_permission=True</code></p>
 <p>Set the print speed profile on the named printer.</p>
@@ -2166,7 +2274,7 @@ perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;nam
 print or a faster one for a draft.</p>
 <p><strong>WRITE GUARD:</strong> sends a print-speed command over MQTT that changes the printer's speed
 profile (toolhead speed, acceleration, noise and vibration). With <code>user_permission</code> unset
-the tool changes nothing and returns the refusal string naming that consequence.</p>
+the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_print_speed</code> sets the overall speed profile (firmware codes
 1-4); <code>set_fan_speed</code> changes the speed of a single fan and leaves the speed profile as it
 is.</p>
@@ -2177,11 +2285,10 @@ is.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves changing the speed profile.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Speed level set to '&lt;level&gt;' on '&lt;name&gt;'."</code>. Errors are strings
-starting with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform
-this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>,
-<code>"Error: Invalid speed_level '&lt;x&gt;'. Choose from: [...]"</code>, or <code>"Error setting speed on
-'&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Speed level set to '&lt;level&gt;' on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform
+this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>,
+<code>{"error": "Invalid speed_level '&lt;x&gt;'. Choose from: [...]"}</code>, or <code>{"error": "Error setting speed on
+'&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Sticky preference: before suggesting a speed level, look up the stored value with
 <code>get_user_pref(name, "speed_level")</code>.
@@ -2197,7 +2304,7 @@ rest of the plate keeps printing.</p>
 <p><strong>WRITE GUARD:</strong> sends a skip-objects command over MQTT; the printhead physically avoids the
 skipped objects for the remainder of the print, and objects cannot be un-skipped once
 skipped in the current print job. With <code>user_permission</code> unset the tool changes nothing
-and returns the refusal string naming that consequence.</p>
+and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>skip_objects</code> cancels only the listed objects and the job keeps
 running; <code>stop_print</code> cancels the whole job. <code>get_project_info</code> supplies the object ids.</p>
 <p><strong>Parameters</strong></p>
@@ -2207,11 +2314,11 @@ running; <code>stop_print</code> cancels the whole job. <code>get_project_info</
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves skipping the objects.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Skip-objects command sent for IDs &lt;list&gt; on '&lt;name&gt;'."</code>. Errors
-are strings starting with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True
-to perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>,
-<code>"Error: object_list must not be empty."</code>, or <code>"Error skipping objects on '&lt;name&gt;':
-&lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Skip-objects command sent for IDs &lt;list&gt; on '&lt;name&gt;'."</code>. Errors
+are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True
+to perform this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>,
+<code>{"error": "object_list must not be empty."}</code>, or <code>{"error": "Error skipping objects on '&lt;name&gt;':
+&lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Only works while a print is actively running (gcode_state="RUNNING").</p>
 <h2 id="stop_print">stop_print</h2>
@@ -2221,7 +2328,7 @@ to perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;
 destructive, so use <code>pause_print</code> instead when the job should continue later.</p>
 <p><strong>WRITE GUARD:</strong> sends a stop command over MQTT that cancels the current print job; the print
 cannot be resumed after stopping. With <code>user_permission</code> unset the tool changes nothing
-and returns the refusal string naming that consequence.</p>
+and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>stop_print</code> ends the whole job permanently; <code>pause_print</code> holds
 it and <code>resume_print</code> continues it. <code>skip_objects</code> cancels only chosen objects and lets
 the rest of the job finish.</p>
@@ -2231,10 +2338,9 @@ the rest of the job finish.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Set to True after the operator approves cancelling the print.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A string. Success: <code>"Stop command sent to '&lt;name&gt;'."</code>. Errors are strings starting
-with <code>"Error"</code>: the refusal <code>"Error: user_permission must be True to perform this
-action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error stopping '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>Success is a string: <code>"Stop command sent to '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the refusal <code>{"error": "user_permission must be True to perform this
+action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error stopping '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 
 
 

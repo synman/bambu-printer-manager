@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1817,6 +1845,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2013,7 +2125,7 @@ below 40°C. Only <code>"HEAT_MODE"</code> is reliably reported by name.
 <p><strong>WHEN to use:</strong> preheat the bed, change its target, or turn bed heating off (temp 0).</p>
 <p><strong>WRITE GUARD:</strong> sends an M140 G-code over MQTT that sets the bed temperature target and
 starts heating the bed (temp 0 turns bed heating off). With <code>user_permission</code> False
-the tool changes nothing and returns the refusal string naming that consequence.</p>
+the tool changes nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_bed_temp</code> sets the heated bed target only;
 <code>set_nozzle_temp</code> sets a nozzle target and <code>set_chamber_temp</code> sets the chamber
 target. <code>get_temperatures</code> and <code>get_climate</code> read the resulting temperatures.</p>
@@ -2024,13 +2136,13 @@ target. <code>get_temperatures</code> and <code>get_climate</code> read the resu
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code>. Success: <code>"Bed temp target set to &lt;temp&gt;°C on '&lt;name&gt;'."</code>, where
+<p>Success is a <code>str</code>: <code>"Bed temp target set to &lt;temp&gt;°C on '&lt;name&gt;'."</code>, where
 <code>&lt;temp&gt;</code> is the value as passed, not the value sent (the command carries
 int(temp); a negative target is clamped to 0 by the printer library). Read it
 back with <code>get_temperatures</code> or <code>get_climate</code>. Errors are
-<code>"Error: ..."</code> strings, never a dict: the <code>_permission_denied</code> refusal when
-<code>user_permission</code> is False, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error setting bed temp on '&lt;name&gt;': &lt;exception&gt;"</code> when the command fails.</p>
+<code>{"error": str}</code>: the <code>_permission_denied</code> refusal when
+<code>user_permission</code> is False, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error setting bed temp on '&lt;name&gt;': &lt;exception&gt;"}</code> when the command fails.</p>
 <p><strong>Notes</strong></p>
 <p>With temp 0 the bed cools passively — the print is not affected unless adhesion
 requires heat.</p>
@@ -2038,10 +2150,12 @@ requires heat.</p>
 <p><strong>Set Chamber Light</strong> · write · needs <code>user_permission=True</code></p>
 <p>Turn the chamber light(s) on or off on the named printer.</p>
 <p><strong>WHEN to use:</strong> switch the printer's lights, for example off before a camera calibration
-capture or on before viewing the chamber.</p>
-<p><strong>WRITE GUARD:</strong> sends the light command over MQTT to every light node (chamber_light,
-chamber_light2, column_light), turning them all on or all off. With <code>user_permission</code>
-False the tool changes nothing and returns the refusal string naming that consequence.</p>
+capture or on before viewing the chamber. Switch one light node alone to light a part
+from one side.</p>
+<p><strong>WRITE GUARD:</strong> with <code>node</code> empty, sends the light command over MQTT to every light node
+(chamber_light, chamber_light2, column_light), turning them all on or all off. With <code>node</code>
+set, only that one node is switched. With <code>user_permission</code> False the tool changes nothing
+and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_chamber_light</code> switches the lights;
 <code>get_chamber_light</code> only reads the state reported by the first light node.</p>
 <p><strong>Parameters</strong></p>
@@ -2049,16 +2163,20 @@ False the tool changes nothing and returns the refusal string naming that conseq
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
 <li><code>on</code> (boolean, required): True to turn the lights on, False to turn them off.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
+<li><code>node</code> (string, default <code>""</code>): Which light node to switch: <code>chamber_light</code>, <code>chamber_light2</code> or <code>column_light</code>. Empty (the default) switches all of them.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code>. Success: <code>"Chamber light turned on|off on '&lt;name&gt;'."</code>. Errors are
-<code>"Error: ..."</code> strings, never a dict: the <code>_permission_denied</code> refusal when
-<code>user_permission</code> is False, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error setting chamber light on '&lt;name&gt;': &lt;exception&gt;"</code> when the command fails.</p>
+<p>A <code>str</code> naming the light or the node that was turned on or off. <code>{"error": str}</code> when
+<code>node</code> is not one of the three names, <code>user_permission</code> is False, the printer is not
+connected, or the command fails.</p>
 <p><strong>Notes</strong></p>
 <p>A <code>get_chamber_light</code> read straight after this call can still return the
 previous value: the setter does not update the state that tool reads, which
-changes only when the printer next reports its lights.</p>
+changes only when the printer next reports its lights.
+<code>get_chamber_light</code> reads only the first node (chamber_light), so after one node is
+switched alone it does not tell the state of the others. Turn all nodes on or off
+again with an empty <code>node</code>.
+Not every printer has every node; a node a printer does not have ignores the command.</p>
 <h2 id="set_chamber_temp">set_chamber_temp</h2>
 <p><strong>Set Chamber Temperature</strong> · write · needs <code>user_permission=True</code></p>
 <p>Set the chamber temperature target on the named printer.</p>
@@ -2071,7 +2189,7 @@ mode (mode 0 for a target below 40°C, mode 1 otherwise), which starts or stops 
 heating. On printers without managed chamber heating (A1, P1S) it only stores the
 target value in the server's copy of the printer state; nothing is sent to the
 printer. With <code>user_permission</code> False the tool changes nothing and returns the
-refusal string naming that consequence.</p>
+refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_chamber_temp</code> sets the chamber target only;
 <code>set_bed_temp</code> sets the heated bed target and <code>set_nozzle_temp</code> sets a nozzle
 target. <code>get_climate</code> reads the chamber target and, subject to the COOL_MODE caveat
@@ -2083,12 +2201,12 @@ in its Returns, the air conditioning mode.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code>. Success: <code>"Chamber temp target set to &lt;temp&gt;°C on '&lt;name&gt;'."</code>, where
+<p>Success is a <code>str</code>: <code>"Chamber temp target set to &lt;temp&gt;°C on '&lt;name&gt;'."</code>, where
 <code>&lt;temp&gt;</code> is the value as passed, not the value sent (the command carries
 int(temp)). Read it back with <code>get_climate</code>. Errors
-are <code>"Error: ..."</code> strings, never a dict: the <code>_permission_denied</code> refusal when
-<code>user_permission</code> is False, <code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error setting chamber temp on '&lt;name&gt;': &lt;exception&gt;"</code> when the command fails.</p>
+are <code>{"error": str}</code>: the <code>_permission_denied</code> refusal when
+<code>user_permission</code> is False, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error setting chamber temp on '&lt;name&gt;': &lt;exception&gt;"}</code> when the command fails.</p>
 <p><strong>Notes</strong></p>
 <p>The stored target on printers without managed chamber heating is useful for
 external chamber management solutions that read it and drive their own heating
@@ -2100,7 +2218,7 @@ hardware.</p>
 speed on a printer, for example to vent fumes or adjust cooling for the filament.</p>
 <p><strong>WRITE GUARD:</strong> sends an M106 G-code over MQTT that changes the chosen fan's speed
 immediately, which can alter part cooling or chamber ventilation for a running print.
-With <code>user_permission</code> False the tool changes nothing and returns the refusal string
+With <code>user_permission</code> False the tool changes nothing and returns the refusal, <code>{"error": str}</code>,
 naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_fan_speed</code> changes one fan's speed; <code>get_fan_speeds</code>
 reads the speeds of all fans. <code>set_nozzle_temp</code>, <code>set_bed_temp</code> and
@@ -2113,12 +2231,12 @@ reads the speeds of all fans. <code>set_nozzle_temp</code>, <code>set_bed_temp</
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code>. Success: <code>"&lt;fan&gt; fan set to &lt;speed_percent&gt;% on '&lt;name&gt;'."</code>. Errors are
-<code>"Error: ..."</code> strings, never a dict: the <code>_permission_denied</code> refusal when
-<code>user_permission</code> is False, <code>"Error: Printer '&lt;name&gt;' not connected."</code>,
-<code>"Error: speed_percent must be between 0 and 100, got &lt;n&gt;."</code>,
-<code>"Error: Unknown fan '&lt;fan&gt;'. Valid values: [...]"</code>, or
-<code>"Error setting &lt;fan&gt; fan speed on '&lt;name&gt;': &lt;exception&gt;"</code> when the command fails.</p>
+<p>Success is a <code>str</code>: <code>"&lt;fan&gt; fan set to &lt;speed_percent&gt;% on '&lt;name&gt;'."</code>. Errors are
+<code>{"error": str}</code>: the <code>_permission_denied</code> refusal when
+<code>user_permission</code> is False, <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>,
+<code>{"error": "speed_percent must be between 0 and 100, got &lt;n&gt;."}</code>,
+<code>{"error": "Unknown fan '&lt;fan&gt;'. Valid values: [...]"}</code>, or
+<code>{"error": "Error setting &lt;fan&gt; fan speed on '&lt;name&gt;': &lt;exception&gt;"}</code> when the command fails.</p>
 <p><strong>Notes</strong></p>
 <p>These fan controls send M106 G-code commands internally. Fan speed set here may be
 overridden by the active print job's slicer settings.</p>
@@ -2129,7 +2247,7 @@ overridden by the active print job's slicer settings.</p>
 (for example preheating before a filament change or a calibration step).</p>
 <p><strong>WRITE GUARD:</strong> sends an M104 G-code over MQTT that sets the nozzle temperature target
 and starts heating the nozzle. With <code>user_permission</code> False the tool changes
-nothing and returns the refusal string naming that consequence.</p>
+nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_nozzle_temp</code> sets the nozzle target only;
 <code>set_bed_temp</code> sets the heated bed target and <code>set_chamber_temp</code> sets the chamber
 target. <code>get_temperatures</code> and <code>get_climate</code> read the resulting temperatures.</p>
@@ -2141,23 +2259,23 @@ target. <code>get_temperatures</code> and <code>get_climate</code> read the resu
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A <code>str</code>. Success: <code>"Nozzle temp target set to &lt;temp&gt;°C (extruder &lt;n&gt;) on
+<p>Success is a <code>str</code>: <code>"Nozzle temp target set to &lt;temp&gt;°C (extruder &lt;n&gt;) on
 '&lt;name&gt;'."</code>, where <code>&lt;temp&gt;</code> is the value as passed, not the value sent (the
 command carries int(temp); a negative target is clamped to 0 by the printer
 library). Read the target back with <code>get_temperatures</code> or <code>get_climate</code>.
-Errors are <code>"Error: ..."</code> strings, never a dict: the
+Errors are <code>{"error": str}</code>: the
 <code>_permission_denied</code> refusal when <code>user_permission</code> is False,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, or
-<code>"Error setting nozzle temp on '&lt;name&gt;': &lt;exception&gt;"</code> when the command fails.</p>
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, or
+<code>{"error": "Error setting nozzle temp on '&lt;name&gt;': &lt;exception&gt;"}</code> when the command fails.</p>
 <p><strong>Notes</strong></p>
 <p>Idle nozzle timeout warning: in IDLE, FINISH, or FAILED gcode_states, the H2D
 firmware silently resets the nozzle target to 38°C after a calibrated timeout
-(~170s, [PROVISIONAL]). Camera scripts that heat nozzles while IDLE must use the
+(about 300 s, <code>IDLE_NOZZLE_HEAT_TIMEOUT_S</code> in
+<code>calibration/corner_calibration.py</code>). Camera scripts that heat nozzles while IDLE must use the
 heat_and_wait() pattern: two concurrent checks — proactive timer (re-assert at 75%
 of timeout) and reactive poll (verify target via GET /api/printer every 10s). Both
 use PATCH /api/set_tool_target_temp (HTTP Tier 1) — never raw send_gcode/M104. See
-<code>calibration/calibrate_idle_nozzle_timeout.py</code> in this repo, or the corresponding
-node-kb-mcp <code>bambu-*</code> article.</p>
+<code>calibration/calibrate_idle_nozzle_timeout.py</code> in this repo.</p>
 
 
 

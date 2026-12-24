@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1817,6 +1845,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2019,7 +2131,7 @@ catch a clog, grinding or filament break where the nozzle moves but lays down no
 <p><strong>WRITE GUARD:</strong> sends an X-Cam control command to the printer over MQTT and updates the
 local config, changing whether the printer halts a print when it sees the nozzle
 extruding into open air. With <code>user_permission</code> unset the tool changes nothing and
-returns the refusal string naming that consequence.</p>
+returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_air_printing_detection</code> sets the newer xcam AI-vision
 detector (with sensitivity). <code>set_print_option</code> with option 'air_print_detect' sets
 the legacy firmware (home_flag) version of the same check, which has no sensitivity.
@@ -2034,12 +2146,12 @@ which echoes a value set here before the printer confirms it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"Air-printing detector enabled|disabled (sensitivity:
-&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are strings too: the permission refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, <code>"Error: Invalid sensitivity
-'&lt;sensitivity&gt;'. Choose from: low, medium, high"</code>, or <code>"Error setting
-air-printing detector on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"Air-printing detector enabled|disabled (sensitivity:
+&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the permission refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, <code>{"error": "Invalid sensitivity
+'&lt;sensitivity&gt;'. Choose from: low, medium, high"}</code>, or <code>{"error": "Error setting
+air-printing detector on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>This is the newer xcam AI-vision detector for air printing. Detects when the nozzle
 moves and extrudes but no filament is being laid down - indicating a clog,
@@ -2057,8 +2169,8 @@ printer's acknowledgement is not awaited.</p>
 when the check is failing on a plate whose marker is worn, obscured or absent.</p>
 <p><strong>WRITE GUARD:</strong> sends an X-Cam control command to the printer over MQTT and updates the
 local config, changing whether the printer verifies the build plate before starting a
-print. With <code>user_permission</code> unset the tool changes nothing and returns the refusal
-string naming that consequence.</p>
+print. With <code>user_permission</code> unset the tool changes nothing and returns the refusal,
+<code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> unlike the four during-print detector tools
 (<code>set_spaghetti_detection</code>, <code>set_air_printing_detection</code>,
 <code>set_nozzle_clumping_detection</code>, <code>set_purge_chute_detection</code>), this one takes no
@@ -2072,11 +2184,11 @@ the value set here before the printer confirms it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"Buildplate marker detector enabled|disabled on '&lt;name&gt;'."</code>.
-Errors are strings too: the permission refusal <code>"Error: user_permission must be
-True to perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not
-connected."</code>, or <code>"Error setting buildplate marker detector on '&lt;name&gt;':
-&lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"Buildplate marker detector enabled|disabled on '&lt;name&gt;'."</code>.
+Errors are <code>{"error": str}</code>: the permission refusal <code>{"error": "user_permission must be
+True to perform this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not
+connected."}</code>, or <code>{"error": "Error setting buildplate marker detector on '&lt;name&gt;':
+&lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>When enabled, the printer's camera checks for the calibration marker on the build
 plate before a print starts (per the bpm library); this tool only forwards the
@@ -2091,7 +2203,7 @@ acknowledgement is not awaited. Requires has_buildplate_marker_detector_support
 <p><strong>WRITE GUARD:</strong> sends a raw <code>xcam_control_set</code> command for the <code>first_layer_inspector</code>
 module to the printer over MQTT, changing whether the first layer is scanned for
 adhesion problems after it completes. With <code>user_permission</code> unset the tool changes
-nothing and returns the refusal string naming that consequence.</p>
+nothing and returns the refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_first_layer_inspection</code> is the one detector-family tool
 whose state <code>get_detector_settings</code> does not report (no persistent config field);
 check <code>get_capabilities</code> for <code>has_lidar</code> instead. The other detector tools
@@ -2106,14 +2218,15 @@ readable setting.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"First layer inspection enabled|disabled on '&lt;name&gt;'."</code>.
-Errors are strings too: the permission refusal <code>"Error: user_permission must be
-True to perform this action. &lt;consequence&gt;"</code>, <code>"Error: Printer '&lt;name&gt;' not
-connected."</code>, or <code>"Error setting first layer inspection on '&lt;name&gt;':
-&lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"First layer inspection enabled|disabled on '&lt;name&gt;'."</code>.
+Errors are <code>{"error": str}</code>: the permission refusal <code>{"error": "user_permission must be
+True to perform this action. &lt;consequence&gt;"}</code>, <code>{"error": "Printer '&lt;name&gt;' not
+connected."}</code>, or <code>{"error": "Error setting first layer inspection on '&lt;name&gt;':
+&lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>After the first layer completes, a LiDAR or camera scan checks the layer. Intended
-for printers with LiDAR. bpm derives <code>has_lidar</code> from the VALUE of
+for printers with LiDAR. Bambu Studio offers this check only on X1, X1 Carbon and X1E,
+which carry the micro lidar it uses. An H2D, P or A printer does not have it. bpm derives <code>has_lidar</code> from the VALUE of
 <code>xcam.first_layer_inspector</code> in telemetry, and that field is also an on/off
 state, so a False <code>has_lidar</code> (see get_capabilities) means "not confirmed", not
 proof the printer lacks LiDAR. No sensitivity parameter. The command is published
@@ -2125,8 +2238,8 @@ pauses a print on a detected first-layer defect is not established by this code.
 <p><strong>WHEN to use:</strong> turn the xcam nozzle clumping detector on or off, or tune its sensitivity.</p>
 <p><strong>WRITE GUARD:</strong> sends an X-Cam control command to the printer over MQTT and updates the
 local config, changing whether the printer halts a print when filament clumps on the
-nozzle. With <code>user_permission</code> unset the tool changes nothing and returns the refusal
-string naming that consequence.</p>
+nozzle. With <code>user_permission</code> unset the tool changes nothing and returns the refusal,
+<code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_nozzle_clumping_detection</code> sets the newer xcam AI-vision
 detector (with sensitivity). <code>set_print_option</code> with option 'nozzle_blob_detect' sets
 the legacy firmware (home_flag) version of the same check, which has no sensitivity.
@@ -2141,12 +2254,12 @@ echoes a value set here before the printer confirms it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"Nozzle clumping detector enabled|disabled (sensitivity:
-&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are strings too: the permission refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, <code>"Error: Invalid sensitivity
-'&lt;sensitivity&gt;'. Choose from: low, medium, high"</code>, or <code>"Error setting nozzle
-clumping detector on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"Nozzle clumping detector enabled|disabled (sensitivity:
+&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the permission refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, <code>{"error": "Invalid sensitivity
+'&lt;sensitivity&gt;'. Choose from: low, medium, high"}</code>, or <code>{"error": "Error setting nozzle
+clumping detector on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>This is the newer xcam AI-vision detector for nozzle clumping. Detects filament
 accumulating as a blob or clump around the nozzle tip - can damage the nozzle,
@@ -2165,7 +2278,7 @@ mainly for multi-color prints that generate purge waste.</p>
 <p><strong>WRITE GUARD:</strong> sends an X-Cam control command to the printer over MQTT and updates the
 local config, changing whether the printer halts a print when purge waste piles up in
 the chute. With <code>user_permission</code> unset the tool changes nothing and returns the
-refusal string naming that consequence.</p>
+refusal, <code>{"error": str}</code>, naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_purge_chute_detection</code> watches purge waste in the chute.
 <code>set_nozzle_clumping_detection</code> watches filament build-up on the nozzle tip, and
 <code>set_spaghetti_detection</code> watches for loose strands on the print itself.
@@ -2179,12 +2292,12 @@ the printer confirms it.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"Purge chute pile-up detector enabled|disabled (sensitivity:
-&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are strings too: the permission refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, <code>"Error: Invalid sensitivity
-'&lt;sensitivity&gt;'. Choose from: low, medium, high"</code>, or <code>"Error setting purge chute
-detector on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"Purge chute pile-up detector enabled|disabled (sensitivity:
+&lt;sensitivity&gt;) on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the permission refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, <code>{"error": "Invalid sensitivity
+'&lt;sensitivity&gt;'. Choose from: low, medium, high"}</code>, or <code>{"error": "Error setting purge chute
+detector on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The command is published with print_halt True, i.e. the detector is set to halt the
 print. Detects when purged filament waste accumulates in the purge chute to a level
@@ -2201,7 +2314,7 @@ get_detector_settings).</p>
 loose filament strands, on a printer that supports it.</p>
 <p><strong>WRITE GUARD:</strong> sends an X-Cam control command to the printer over MQTT and updates the
 local config, changing whether the printer halts a print when it detects spaghetti.
-With <code>user_permission</code> unset the tool changes nothing and returns the refusal string
+With <code>user_permission</code> unset the tool changes nothing and returns the refusal, <code>{"error": str}</code>,
 naming that consequence.</p>
 <p><strong>Sibling disambiguation:</strong> <code>set_spaghetti_detection</code> controls the failed-print (loose
 strand) detector only. <code>set_air_printing_detection</code> covers extrusion into open air,
@@ -2217,12 +2330,12 @@ reads the local config, which echoes a value set here before the printer confirm
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the command; the caller sets it after the user has approved the change.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A str. On success <code>"Spaghetti detector enabled|disabled (sensitivity: &lt;sensitivity&gt;)
-on '&lt;name&gt;'."</code>. Errors are strings too: the permission refusal
-<code>"Error: user_permission must be True to perform this action. &lt;consequence&gt;"</code>,
-<code>"Error: Printer '&lt;name&gt;' not connected."</code>, <code>"Error: Invalid sensitivity
-'&lt;sensitivity&gt;'. Choose from: low, medium, high"</code>, or <code>"Error setting spaghetti
-detector on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<p>On success a str: <code>"Spaghetti detector enabled|disabled (sensitivity: &lt;sensitivity&gt;)
+on '&lt;name&gt;'."</code>. Errors are <code>{"error": str}</code>: the permission refusal
+<code>{"error": "user_permission must be True to perform this action. &lt;consequence&gt;"}</code>,
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>, <code>{"error": "Invalid sensitivity
+'&lt;sensitivity&gt;'. Choose from: low, medium, high"}</code>, or <code>{"error": "Error setting spaghetti
+detector on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Detects loose strands of filament ("spaghetti") extruded in mid-air rather than
 adhering to the print - the classic sign of a delaminated or detached print. The

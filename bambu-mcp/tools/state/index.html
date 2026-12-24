@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1861,6 +1889,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2080,12 +2192,17 @@ only. <code>set_fan_speed</code> is the tool that changes a fan.</p>
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>{"part_cooling_pct", "aux_pct", "exhaust_pct", "heatbreak_pct",
+<p><code>{"part_cooling_pct", "aux_pct", "exhaust_pct", "heatbreak_pct", "circulation_pct",
 "enhanced_cooling_pct"}</code>, each a percentage. Fans reported: part_cooling, aux
-(recirculation), exhaust (chamber), heatbreak, enhanced_cooling (Toolhead Enhanced
-Cooling Fan, H2-series extension-tool only). Error shape:
-<code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
+(auxiliary part cooling, side of the chamber), exhaust (chamber), heatbreak,
+circulation (the H2 Chamber Heat Circulation Fan inside the chamber heater; 0 on
+every other model), enhanced_cooling (Toolhead Enhanced Cooling Fan, H2-series
+extension-tool only). Error shape: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
 <p><strong>Notes</strong></p>
+<p>On the H2 series the firmware's heating mode stops the aux and exhaust fans and runs
+the circulation fan, so while the chamber heats aux_pct and exhaust_pct read 0 and
+circulation_pct is the chamber fan that is on. That is the printer's own rule table
+(<code>device.airduct.modeList</code>), not a telemetry gap.</p>
 <p>enhanced_cooling_pct is NOT a measured speed — the printer publishes no run-state
 telemetry for this fan. It is the last target commanded through THIS server's
 current session (sticky): it persists unchanged across telemetry updates, reads 0
@@ -2228,7 +2345,7 @@ large response.</p>
 <p><strong>Returns</strong></p>
 <p><code>{"gcode_state", "print_percentage", "current_layer", "total_layers",
 "elapsed_minutes", "remaining_minutes", "stage_name", "subtask_name",
-"skipped_objects"}</code>. Elapsed and remaining time are in minutes. When the printer is
+"skipped_objects", "layer_stall_minutes"}</code>. Elapsed and remaining time are in minutes. When the printer is
 connected but has no job record, the job-derived fields read 0 (or "" for stage_name and
 subtask_name). Error shape: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
 <p><strong>Notes</strong></p>
@@ -2245,6 +2362,10 @@ subtask_name). Error shape: <code>{"error": "Printer '&lt;name&gt;' not connecte
 <li>skipped_objects: list of identify_id integers skipped in the current print job
   (objects skipped via skip_objects()). Empty list when no objects have been
   skipped or no print is active.</li>
+<li>layer_stall_minutes: minutes the running print has stayed on its current layer. 0 when
+  not RUNNING and right after a start, a resume or a layer change. null when no
+  telemetry arrived for 5 minutes: unknown, not zero. One large layer can take long,
+  so judge it against the layer times of this print.</li>
 </ul>
 <p>Values are the last telemetry received; they go stale, with no error, while the MQTT
 session is paused (pause_mqtt_session) or the connection has dropped.</p>
@@ -2335,7 +2456,9 @@ entry for every AMS slot the printer reports, empty ones included, plus the exte
 holder entries, so its length is not the number of physical spools; an entry with an empty <code>type</code> holds no filament. Per-spool keys:
 <code>id</code> (0-23 for AMS trays, 254/255 for external holders), <code>slot_id</code> (slot within
 the unit, or the holder id; -1 on a placeholder), <code>ams_id</code> (firmware unit id; -1 for
-external), name, type, sub_brands, color, tray_info_idx, k, bed_temp,
+external), name, type, sub_brands, color, tray_info_idx, k (pressure advance K; null
+when the printer gave no reading, never a default), cali_idx (the saved calibration
+row the tray uses; -1 is the printer's default profile), bed_temp,
 nozzle_temp_min/max, drying_temp, drying_time, remaining_percent, state, total_length,
 tray_weight, plus the added color_name and display_name. Error shape:
 <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>

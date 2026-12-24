@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1751,6 +1779,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1866,8 +1978,8 @@
 <p>Return the queued state-change alerts for the named printer.</p>
 <p><strong>WHEN to use:</strong> poll for high-visibility transitions (job started, finished, failed, paused or
 resumed, active HMS faults appearing or clearing, job health shifts) since the last call.
-This works whether or not the MCP client supports resource subscriptions, and is the
-recommended polling path for all clients.</p>
+This works in every client. One that supports MCP subscriptions can also listen to
+<code>bambu://alerts/&lt;name&gt;</code> and call this when it changes.</p>
 <p><strong>Sibling disambiguation:</strong> <code>get_pending_alerts</code> returns the queue of transitions that
 happened since you last read it, and by default empties that queue. <code>get_hms_errors</code>
 returns the HMS entries as they stand right now, each labelled active or Historical, and
@@ -1880,7 +1992,7 @@ returns the HMS entries as they stand right now, each labelled active or Histori
 <p><strong>Returns</strong></p>
 <p>A list of alert dicts. An empty list means nothing is queued: no new transitions, or
 another consumer drained the queue first (see Notes). If the printer is not
-connected, a one-element list <code>[{"error": "Printer '&lt;name&gt;' not connected"}]</code>.</p>
+connected, <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Each alert dict has:
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  type      -- alert type key. One of: job_started, job_finished, job_failed,
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>               job_paused, job_resumed, stage_change, hms_error_new,
@@ -1897,18 +2009,17 @@ first state seen for a printer after server start produces none. The queue is sh
 <code>GET /api/alerts</code> drains it by default and <code>DELETE /api/alerts</code> clears it, so an
 alert read there is gone here. It is lost on server restart and is not reset when a
 printer session is stopped or restarted.</p>
-<p>Transitions that produce each job alert: job_started only on a direct change to
-RUNNING from IDLE, FINISH, FAILED or an empty state (a PREPARE to RUNNING change
-produces none); job_finished on RUNNING or PAUSE to FINISH; job_failed on any change
+<p>Transitions that produce each job alert: job_started on a change to RUNNING from
+IDLE, FINISH, FAILED, SLICING, INIT, PREPARE or an empty state; job_finished on RUNNING or PAUSE to FINISH; job_failed on any change
 into FAILED; job_paused on RUNNING to PAUSE; job_resumed on PAUSE to RUNNING.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Payload fields by type (what the code currently emits):
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  job_started:       {} (empty)
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  job_finished:      {} (empty)
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  job_failed:        {} (empty)
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  job_paused:        stage_id (int, the printer&#39;s stage code when it paused; null if
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  job_started:       subtask_name, gcode_file, plate_num
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  job_finished:      the same three, elapsed_min and layer_num
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  job_failed:        subtask_name, gcode_file, plate_num
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  job_paused:        the same three, stage_id (int, the printer&#39;s stage code when it paused; null if
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>                     the stage is not known), stage_name (the stage&#39;s name, e.g.
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>                     &quot;Paused by user&quot;; &quot;unknown&quot; when there is no stage)
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>  job_resumed:       {} (empty)
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>  job_resumed:       subtask_name, gcode_file, plate_num
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>  stage_change:      stage_id, stage_name, prev_stage_id, prev_stage_name
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>  hms_error_new:     errors=[{code, description}, ...] (active faults only; description
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>                     is the decoded HMS message text for that code; &quot;Unknown HMS
@@ -1918,9 +2029,8 @@ into FAILED; job_paused on RUNNING to PAUSE; job_resumed on PAUSE to RUNNING.</p
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>  hms_error_cleared: prev_error_count
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>  health_escalated:  from_verdict, to_verdict, score
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>  health_recovered:  from_verdict, to_verdict, score
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>The job payloads are meant to carry subtask_name, gcode_file and plate_num (and
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>job_finished elapsed_min and layer_num), but those fields are never populated: do
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>not index them.
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>The job fields are what the printer last reported. subtask_name and gcode_file can be
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>&quot;&quot; and plate_num -1 when it has not said.
 </span></code></pre></div>
 <p>stage_change is emitted when the printer enters a new stage other than "no stage" (codes
 -1 and 0), "Printing" (100) and "Completed" (255): pre-print calibration, filament
@@ -1939,16 +2049,14 @@ back in. hms_error_cleared is emitted only after an hms_error_new was raised, an
 when every active HMS code has cleared; a partial clear is silent, and so is a clear
 that follows only suppressed re-appearances.</p>
 <p>Health alerts exist only while the camera job monitor is producing verdicts, are
-limited to one per 60 s, and are never emitted for the first verdict seen or for a
-"standby" verdict. from_verdict and to_verdict are the monitor's stable verdicts (the
+limited to one per 60 s. Each job is judged on its own: its first steady verdict alerts
+when it is warning or critical, with from_verdict null, and stays silent when it is clean.
+from_verdict and to_verdict are the monitor's stable verdicts (the
 most common of its last five analyses), and score is the <code>anomaly_score</code> of its latest
 analysis: the weighted composite that <code>verdict</code> is thresholded on, the same figure
 <code>open_job_state</code> returns as <code>score</code>. So the score can sit on the other side of a
 threshold from to_verdict.</p>
-<p>Known code defect: the job fields above are missing because SessionManager has no
-<code>get_job_info()</code> or <code>get_progress()</code> (the resulting errors are swallowed).</p>
-<p>Call kb_get('bambu-state-change-alerts') for further documentation on each alert
-type, recommended actions, and severity guidance.</p>
+<p>Each alert carries a type, a severity (high, medium or low) and a type-specific payload.</p>
 
 
 

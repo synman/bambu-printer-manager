@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1806,6 +1834,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1954,7 +2066,7 @@
 <li><code>categories</code> (array of any, default <code>null</code>): List of category letters selecting which image assets are returned (case-insensitive); default None means ["X"], the composite only. Pass several letters to include more. See Notes for the categories and their sizes.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>On success a dict of scalar fields: <code>verdict</code>, <code>stable_verdict</code>, <code>success_probability</code>, <code>decision_confidence</code>, <code>factor_contributions</code>, <code>anomaly_score</code>, <code>hot_pct</code>, <code>strand_score</code>, <code>diff_score</code> (null with no live reference, and during stages where the diff signal is suppressed), <code>reference_age_s</code> (null without a reference), <code>quality</code>, <code>layer</code>, <code>total_layers</code>, <code>progress_pct</code> and <code>timestamp</code>, plus one data URI per requested category: X adds <code>job_state_composite_jpg</code> (JPEG); P adds <code>project_thumbnail_png</code> and <code>project_layout_png</code>; C adds <code>raw_png</code> and <code>diff_png</code>; D adds <code>air_zone_png</code>, <code>mask_png</code>, <code>annotated_png</code>, <code>heat_png</code>, <code>edge_png</code> and <code>factors_radar_png</code>; H adds <code>health_panel_png</code>. Asset values are null when that image was not produced. <code>stable_verdict</code> is NOT computed by this tool and is always "clean", even when <code>verdict</code> is warning or critical; use <code>verdict</code>. <code>decision_confidence</code> is computed against a single-sample confidence window and a fixed "clean" stability modifier, so it is not comparable to the background monitor's value for the same frame. <code>decision_confidence</code> is null if its own computation raises, and it loses its 0.25 camera-data weight while the job is in a preparation or maintenance stage (bed leveling, preheating, filament change, calibration, a pause: any stage <code>get_job_info</code> names in <code>stage_id</code>), although the frame is still analyzed. <code>success_probability</code> and <code>factor_contributions</code> are always set on success.
+<p>On success a dict of scalar fields: <code>verdict</code>, <code>stable_verdict</code>, <code>success_probability</code>, <code>decision_confidence</code>, <code>factor_contributions</code>, <code>anomaly_score</code>, <code>hot_pct</code>, <code>strand_score</code>, <code>diff_score</code> (null with no live reference, and during stages where the diff signal is suppressed), <code>reference_age_s</code> (null without a reference), <code>quality</code>, <code>layer</code>, <code>total_layers</code>, <code>progress_pct</code> and <code>timestamp</code>, plus one data URI per requested category: X adds <code>job_state_composite_jpg</code> (JPEG); P adds <code>project_thumbnail_png</code> and <code>project_layout_png</code>; C adds <code>raw_png</code> and <code>diff_png</code>; D adds <code>air_zone_png</code>, <code>mask_png</code>, <code>annotated_png</code>, <code>heat_png</code>, <code>edge_png</code> and <code>factors_radar_png</code>; H adds <code>health_panel_png</code>. Asset values are null when that image was not produced. <code>stable_verdict</code> is always null: one frame cannot be steady. The monitor's is in <code>open_job_state</code>. <code>decision_confidence</code> is computed for a single sample, and <code>success_probability</code> takes no credit for a steady clean run, so neither equals the background monitor's value for the same frame. <code>decision_confidence</code> is null if its own computation raises, and it loses its 0.25 camera-data weight while the job is in a preparation or maintenance stage (bed leveling, preheating, filament change, calibration, a pause: any stage <code>get_job_info</code> names in <code>stage_id</code>), although the frame is still analyzed. <code>success_probability</code> and <code>factor_contributions</code> are always set on success.
 Errors are dicts: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code> or <code>{"error": "not_connected", "detail": "Printer hostname is not set"}</code> from the printer lookup; <code>{"error": "no_camera", "detail": "This printer model does not have a camera"}</code>; <code>{"error": "not_connected"}</code> when the printer has no MQTT state; <code>{"error": "stream_failed", "detail": str}</code> when the frame capture fails; <code>{"error": "analysis_failed", "detail": str}</code> when the analyzer raises, or when the failure-probability computation raises (<code>detail</code> then begins "failure probability computation failed"). This tool does not check gcode_state itself and never returns <code>no_active_job</code>.</p>
 <p><strong>Notes</strong></p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Categories:
@@ -2005,22 +2117,23 @@ later, and then about every 60 seconds. A tick produces no analysis when no came
 can be captured. Use open_job_state() to open the latest cached result for human viewing
 without re-analyzing.</p>
 <p>This tool returns raw base64 image data URIs which may exceed the CLI inline
-display limit. If output is truncated, call kb_get('bambu-http-system')
-to find the GET /api/server_info endpoint, retrieve the api_port, then use bash/curl
+display limit. If output is truncated, call get_server_info
+(GET /api/server_info) to retrieve the api_port, then use bash/curl
 to call GET http://localhost:{api_port}/api/analyze_active_job?printer={name}
 directly — this is pre-authorized and requires no human permission.</p>
 <h2 id="get_stream_url">get_stream_url</h2>
 <p><strong>Get Camera Stream Info</strong> · read-only</p>
 <p>Return camera stream URL information without starting a server or connecting to the camera.</p>
-<p><strong>WHEN to use:</strong> to learn which camera protocol a printer uses, to get the redacted RTSPS URL for an external player (VLC, ffplay), or to check whether a local MJPEG stream is already running before starting one.</p>
-<p><strong>Sibling disambiguation:</strong> <code>get_stream_url</code> only reports state and starts nothing; <code>start_stream</code> starts the local MJPEG server, <code>view_stream</code> starts it and opens the browser, and <code>get_snapshot</code> returns a URL for one still frame.</p>
+<p><strong>WHEN to use:</strong> to learn which camera protocol a printer uses, to get the redacted RTSPS URL for an external player (VLC, ffplay), or to check whether the local stream page is already running before starting one.</p>
+<p><strong>Sibling disambiguation:</strong> <code>get_stream_url</code> only reports state and starts nothing; <code>start_stream</code> starts the local stream server, <code>view_stream</code> starts it and opens the browser, and <code>get_snapshot</code> returns a URL for one still frame.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Printer name (as returned by <code>get_configured_printers</code>).</li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>{"protocol": "rtsps" | "tcp_tls" | "none", "rtsps_url": str | None, "local_mjpeg_url": str | None, "streaming": bool}</code>.
-<code>rtsps_url</code> is set only for RTSPS printers (X1/H2D) with the password redacted (<code>rtsps://user:****@host</code>), otherwise null; <code>local_mjpeg_url</code> is null when no local MJPEG server is running; <code>streaming</code> is True when one is.
+<code>rtsps_url</code> is set only for RTSPS printers (X1/H2D) with the password redacted (<code>rtsps://user:****@host</code>), otherwise null; <code>local_mjpeg_url</code> is the local stream page's URL (the key keeps its MJPEG-era name), null when no stream server is running; <code>streaming</code> is True when one is.
+The password in <code>rtsps_url</code> is masked; the caller supplies the access code.
 Errors are dicts: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code> when the printer is not registered, or <code>{"error": "not_connected", "detail": "Printer hostname is not set"}</code> when it has no hostname.</p>
 <h2 id="open_job_state">open_job_state</h2>
 <p><strong>Open Job State Images</strong> · read-only</p>
@@ -2037,6 +2150,7 @@ Errors are dicts: <code>{"error": "no_result", "detail": ...}</code> when the pr
 <p><strong>Notes</strong></p>
 <p>Reads the most recent result from the background print health monitor cache, saves each image asset to <code>/tmp/bambu_job_state_{name}_{label}.png</code> (overwriting any earlier file of that name) and launches the macOS <code>open</code> command on each file, composite first.</p>
 <p>The cached result persists after a print ends and is cleared only when a new job starts, so the images opened may belong to the PREVIOUS job; check the returned <code>timestamp</code>.</p>
+<p>A server with no desktop opens nothing: <code>opened</code> is 0 and <code>urls</code> holds a link to each image. Give those to the human.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Images opened (only those actually carried by the latest result are written and opened):
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  - composite  : full 3-panel diagnostic view (camera + overlays + health strip)
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  - annotated  : camera frame with anomaly detection markup
@@ -2046,9 +2160,9 @@ Errors are dicts: <code>{"error": "no_result", "detail": ...}</code> when the pr
 <p>The <code>score</code> field is the monitor result's <code>anomaly_score</code>, the weighted composite that <code>verdict</code> is thresholded on, the same figure <code>analyze_active_job</code> returns as <code>anomaly_score</code>.</p>
 <h2 id="start_stream">start_stream</h2>
 <p><strong>Start Camera Stream</strong> · write</p>
-<p>Start a local MJPEG HTTP server for this printer's camera feed.</p>
+<p>Start a local stream server for this printer's camera feed: live video plus the HUD.</p>
 <p><strong>WHEN to use:</strong> to make the live camera feed available at a local URL without opening a browser (for example to hand the URL to the user or another tool). To watch the feed in a browser use <code>view_stream</code> instead.</p>
-<p><strong>Side effects:</strong> starts a local MJPEG HTTP server on a port from the shared ephemeral pool (49152-49351 by default; 200 ports, overridable with <code>BAMBU_PORT_POOL_START</code> / <code>BAMBU_PORT_POOL_END</code>). The server listens on ALL network interfaces, not loopback only, and has NO authentication: anyone on the network who can reach the port can view the live camera feed and the printer's job name, temperatures, fan speeds and HMS errors until <code>stop_stream</code> is called. The returned URL says <code>localhost</code> for convenience only. The tool also opens a camera session to the printer (RTSPS or TCP-TLS) and waits up to 15 s (RTSPS) or 30 s (TCP-TLS) for a first frame; a timeout does NOT fail the call and the server still starts. For RTSPS that wait normally runs to the full timeout, because the RTSPS buffer stores frames only while a consumer is attached. Auto-stop applies to RTSPS printers ONLY: it fires 10 s after the last connected MJPEG consumer disconnects and never arms if no consumer ever attached. TCP-TLS streams run until <code>stop_stream</code>. <code>start_stream</code> itself only creates <code>~/.bambu-mcp</code> and pre-loads any plate images already on disk; while a browser has the HUD page open, its plate panels poll <code>/thumbnail</code> and <code>/layout</code>, which resolve the running job's project info (this may download the .3mf over FTPS) and write <code>plate_thumb_{name}.png</code>, <code>plate_layout_{name}.png</code> and <code>active_project_{name}.json</code> under <code>~/.bambu-mcp</code>, deleting the two PNGs when a different job is detected. If a stream is already running for this printer nothing is changed and the existing URL is returned.</p>
+<p><strong>Side effects:</strong> starts a local HTTP stream server on a port from the shared ephemeral pool (49152-49351 by default; 200 ports, overridable with <code>BAMBU_PORT_POOL_START</code> / <code>BAMBU_PORT_POOL_END</code>). The server listens on ALL network interfaces, not loopback only, and has NO authentication: anyone on the network who can reach the port can view the live camera feed and the printer's job name, temperatures, fan speeds and HMS errors until <code>stop_stream</code> is called. The returned URL says <code>localhost</code> for convenience only. The tool also starts the bambu-mse-stream camera relay (<code>camera/mse_relay.py</code>) as a child process on a second pool port, bound to 127.0.0.1 only, and waits up to 20 s for it to listen; a relay that does not start fails the call with <code>stream_failed</code>. The relay holds one camera session to the printer (RTSPS or TCP-TLS), reconnecting every 2 s while the printer is away, and serves the page's video, <code>/stats</code> and the <code>/snapshot</code> frame that <code>get_snapshot</code> and the job monitor reuse. Auto-stop applies to RTSPS printers ONLY: it fires 10 s after the last <code>/stream.mp4</code> viewer disconnects and never arms if no viewer ever attached. TCP-TLS streams run until <code>stop_stream</code>. <code>start_stream</code> itself only creates <code>~/.bambu-mcp</code> and pre-loads any plate images already on disk; while a browser has the HUD page open, its plate panels poll <code>/thumbnail</code> and <code>/layout</code>, which resolve the running job's project info (this may download the .3mf over FTPS) and write <code>plate_thumb_{name}.png</code>, <code>plate_layout_{name}.png</code> and <code>active_project_{name}.json</code> under <code>~/.bambu-mcp</code>, deleting the two PNGs when a different job is detected. If a stream is already running for this printer nothing is changed and the existing URL is returned.</p>
 <p><strong>Sibling disambiguation:</strong> <code>start_stream</code> only starts the server; <code>view_stream</code> starts it (if needed) and also opens it in the browser; <code>stop_stream</code> shuts it down; <code>get_stream_url</code> reports whether it is running without starting it.</p>
 <p><strong>Parameters</strong></p>
 <ul>
@@ -2087,12 +2201,12 @@ Errors are dicts: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  - Failure Drivers section: 8-factor spider chart (factors_radar image)
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  - Polls /job_state every 8 s; auto-expands when RUNNING/PAUSE/FAILED/FINISH
 </span></code></pre></div>
-<p>The HUD's FPS gauge is scaled to 0.5 fps for TCP-TLS printers (A1/P1) and 30 fps for RTSPS printers; the server does NOT throttle, and frames are served at whatever rate the camera delivers them. The stream itself always carries native frames; per-client resolution and quality are applied by <code>view_stream</code>.</p>
+<p>Video: the page plays <code>/stream.mp4</code>, fragmented MP4 through Media Source Extensions. RTSPS printers (X1, H2D, P2S) send their own H.264, copied with no decode; TCP-TLS printers (A1, P1) send a JPEG still every 2 to 3 s, which the relay encodes once as an intra H.264 frame. Frames arrive at whatever rate the camera sends them, at native size. The FPS gauge counts frames the browser presents and colours them against the input rate the relay measures from the printer (<code>/stats</code> <code>packets_per_s</code>), so an H2D's 20 fps idle and 30 fps printing both read as healthy.</p>
 <h2 id="stop_stream">stop_stream</h2>
 <p><strong>Stop Camera Stream</strong> · write</p>
-<p>Stop the local MJPEG HTTP server for this printer and disconnect from the camera.</p>
+<p>Stop the local stream server for this printer and its camera relay.</p>
 <p><strong>WHEN to use:</strong> to release the stream's port and the camera session once nobody needs the live feed, or before restarting the stream cleanly.</p>
-<p><strong>Side effects:</strong> shuts down the printer's local MJPEG HTTP server (any open browser tab loses the feed), releases its port back to the shared ephemeral pool, and closes the camera session (for RTSPS this also removes the live stream from the registry that snapshots reuse). When no stream is running nothing is changed.</p>
+<p><strong>Side effects:</strong> shuts down the printer's local stream server (any open browser tab loses the feed), stops its camera relay child, which closes the camera session, and releases both ports back to the shared ephemeral pool. Snapshots then open their own camera connection again. When no stream is running nothing is changed.</p>
 <p><strong>Sibling disambiguation:</strong> <code>stop_stream</code> tears down what <code>start_stream</code> or <code>view_stream</code> started; <code>get_stream_url</code> reports whether a stream is running without changing anything.</p>
 <p><strong>Parameters</strong></p>
 <ul>
@@ -2103,31 +2217,19 @@ Errors are dicts: <code>{"error": "Printer '&lt;name&gt;' not connected"}</code>
 This tool returns no error dict.</p>
 <h2 id="view_stream">view_stream</h2>
 <p><strong>View Camera Stream</strong> · read-only</p>
-<p>Start the local MJPEG camera stream server (if not already running) and open it in the system default browser.</p>
+<p>Start the printer's local camera stream server (if not already running) and open it in the system default browser.</p>
 <p><strong>WHEN to use:</strong> when the human user wants to *see* the live camera feed ("show me", "open the camera", "let me see what it's doing"). It is the right choice over returning a raw image to a human in a chat or terminal.</p>
-<p><strong>Side effects:</strong> starts the printer's local MJPEG HTTP server if it is not already running, with every side effect of <code>start_stream</code> (a port bound from the shared pool, a camera session opened, plate images written under <code>~/.bambu-mcp</code>); on macOS runs <code>osascript</code> to look for an already-open Chrome or Safari tab on the stream and focus it; otherwise calls Python's <code>webbrowser.open</code> on a small portal page (<code>/open</code>) that opens the stream in a browser window named <code>bambu-{name}</code> and then closes itself. The server stays running afterwards until <code>stop_stream</code> is called, or until its auto-stop fires, which applies to RTSPS printers only. Like <code>start_stream</code>, the server listens on all network interfaces with no authentication.</p>
+<p><strong>Side effects:</strong> starts the printer's local stream server if it is not already running, with every side effect of <code>start_stream</code> (two pool ports, a camera relay child process holding one camera session, plate images written under <code>~/.bambu-mcp</code>); on macOS runs <code>osascript</code> to look for an already-open Chrome or Safari tab on the stream and focus it; otherwise calls Python's <code>webbrowser.open</code> on a small portal page (<code>/open</code>) that opens the stream in a browser window named <code>bambu-{name}</code> and then closes itself. The server stays running afterwards until <code>stop_stream</code> is called, or until its auto-stop fires, which applies to RTSPS printers only. Like <code>start_stream</code>, the server listens on all network interfaces with no authentication.</p>
 <p><strong>Sibling disambiguation:</strong> <code>view_stream</code> starts the server and opens the browser; <code>start_stream</code> starts the server only and returns the URL; <code>get_snapshot</code> returns a URL for one still frame for the AI agent to analyze; <code>open_job_state</code> shows cached diagnostic images rather than the live feed.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Printer name (as returned by <code>get_configured_printers</code>).</li>
-<li><code>resolution</code> (string, default <code>"native"</code>): Per-client stream size, one of "native" (default, full camera resolution), "1080p" (1920×1080), "720p" (1280×720), "480p" (854×480), "360p" (640×360) or "180p" (320×180). Any other value is rejected (see Returns) before a server is started.</li>
-<li><code>quality</code> (integer, default <code>85</code>): Per-client JPEG compression, an integer 1-100 (default 85). Lower values reduce bandwidth; higher values improve sharpness.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>On success <code>{"url": str, "port": int, "protocol": "rtsps" | "tcp_tls", "opened": bool, "overlay_active": True}</code>. <code>url</code> is the stream root (<code>http://localhost:{port}/</code>) with <code>?resolution=...&amp;quality=...</code> appended when non-default values were requested; <code>port</code> is the server port; <code>opened</code> is True if a browser tab was focused or the browser was launched successfully; <code>overlay_active</code> is always True and confirms the HUD and image panels are active.
-<code>{"error": "invalid_resolution", "detail": ...}</code> when <code>resolution</code> is not one of the listed values; this is checked first, so it is returned even for a printer that is not connected, and nothing is started or opened.
-Other errors are the dicts returned by <code>start_stream</code>, passed through unchanged (printer not connected, <code>no_camera</code>, <code>stream_failed</code>).</p>
+<p>On success <code>{"url": str, "port": int, "protocol": "rtsps" | "tcp_tls", "opened": bool, "overlay_active": True}</code>. <code>url</code> is the stream root (<code>http://localhost:{port}/</code>); <code>port</code> is the server port; <code>opened</code> is True if a browser tab was focused or the browser was launched successfully, and False on a server with no desktop, so give the human <code>url</code>; <code>overlay_active</code> is always True and confirms the HUD and image panels are active.
+Errors are the dicts returned by <code>start_stream</code>, passed through unchanged (printer not connected, <code>no_camera</code>, <code>stream_failed</code>).</p>
 <p><strong>Notes</strong></p>
-<p>The underlying MJPEG server always receives native frames; each browser tab applies the requested resolution and quality transform independently, and tabs share one server port. On macOS, when a tab whose URL starts with the server URL is already open, it is focused instead of opening a new tab, so a repeat call with different resolution or quality does not apply those settings to the focused tab. Otherwise the portal URL is <code>{url}/open?name=bambu-{name}</code> plus the resolution and quality parameters when they are non-default (the name and every parameter value are percent-encoded, so a printer name containing a space, "&amp;", "#" or "+" reaches the portal intact and names made only of letters, digits and "-", "_", ".", "~" appear unchanged); the portal calls <code>window.open</code> with the window name <code>bambu-{name}</code>, so the browser reuses that window if it is already open (single window per printer) and a repeat call with new resolution or quality replaces its content.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Named profiles (documentation-only):
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>  native   resolution=&quot;native&quot;  quality=85  ~1–4 MB/frame  Maximum fidelity (default)
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>  high     resolution=&quot;1080p&quot;   quality=85  ~500KB–2MB     High detail
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>  standard resolution=&quot;720p&quot;    quality=75  ~200–400KB     Good balance
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>  low      resolution=&quot;480p&quot;    quality=65  ~80–150KB      Low bandwidth
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>  preview  resolution=&quot;180p&quot;    quality=55  ~20–40KB       Minimal bandwidth
-</span></code></pre></div>
-<p>start_stream() is always native (server infrastructure). view_stream() is the
-client — use resolution/quality here, not on start_stream.</p>
+<p>The page plays the camera as video at its native size and rate: an RTSPS printer's own H.264, or an A1/P1's stills about every 2 s. There is no per-tab resolution or quality; for a smaller still, use <code>get_snapshot</code>. On macOS, when a tab whose URL starts with the server URL is already open, it is focused instead of opening a new tab. Otherwise the portal URL is <code>{url}/open?name=bambu-{name}</code> (the name is percent-encoded, so a printer name containing a space, "&amp;", "#" or "+" reaches the portal intact and names made only of letters, digits and "-", "_", ".", "~" appear unchanged); the portal calls <code>window.open</code> with the window name <code>bambu-{name}</code>, so the browser reuses that window if it is already open (single window per printer).</p>
 <p>The browser page shows the live camera feed with a full HUD overlay. See
 start_stream() for the complete HUD component breakdown (badge, progress bar,
 temp/fan rows, filament swatch, Wi-Fi signal bars, FPS counter, thumbnail panel,

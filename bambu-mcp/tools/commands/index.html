@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1751,6 +1779,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1874,7 +1986,7 @@ or put the printer into an unrecoverable state.</p>
 command asks the firmware to do happens on the hardware and may not be reversible.
 <code>user_permission</code> must be explicitly True (mandatory write-protection gate). With it
 False (the default) the tool changes nothing, contacts no printer, and returns the
-refusal <code>{"error": "Error: user_permission must be True to perform this action. &lt;what
+refusal <code>{"error": "user_permission must be True to perform this action. &lt;what
 this would do&gt;"}</code>.</p>
 <p><strong>Sibling disambiguation:</strong> <code>send_mqtt_command</code> publishes any MQTT JSON command and is NOT
 gated by the active-print guard; <code>send_gcode</code> sends only G-code text, and is blocked
@@ -1883,7 +1995,7 @@ while a print is active (gcode_state RUNNING/PREPARE). Prefer the dedicated tool
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Configured printer name; the printer serial number is looked up automatically from the stored credentials for it, so you do not supply the serial.</li>
-<li><code>command_json</code> (string, required): A valid JSON string matching the Bambu Lab MQTT command schema (see kb_get('bambu-mqtt-commands') for field details). It is parsed and re-serialised before publishing to device/{serial}/request via printer.send_anything().</li>
+<li><code>command_json</code> (string, required): A valid JSON string matching the Bambu Lab MQTT command schema. It is parsed and re-serialised before publishing to device/{serial}/request via printer.send_anything().</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be explicitly True to send; defaults to False (refuses).</li>
 </ul>
 <p><strong>Returns</strong></p>
@@ -1891,13 +2003,13 @@ while a print is active (gcode_state RUNNING/PREPARE). Prefer the dedicated tool
 &lt;the parsed command&gt;}</code>. On failure: <code>{"error": str}</code>, with the message being the
 refusal above when <code>user_permission</code> is False, <code>"Printer '&lt;name&gt;' not
 connected"</code> (returned only when no session exists under that name, not when the
-session's MQTT link is down), <code>"Invalid JSON: &lt;detail&gt;"</code>, or <code>"Error sending
-command to '&lt;name&gt;': &lt;detail&gt;"</code>.</p>
+session's MQTT link is down), <code>"Invalid JSON: &lt;detail&gt;"</code>, or <code>{"error": "Error sending
+command to '&lt;name&gt;': &lt;detail&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p><code>success</code> means the command was handed to the MQTT client: the publish result is not
 checked and the firmware's acceptance is not confirmed. If the printer's MQTT connection
-is down the client may hold the message and deliver it after it reconnects, at an
-unpredictable time and possibly mid-print, so re-check <code>get_printer_state</code> and
+is down the command is normally lost, although the tool still reports success (it is
+published at QoS 0), so check <code>get_printer_state</code> and
 <code>get_printer_connection_status</code> before assuming the command did or did not run.</p>
 <p>CAUTION: this tool is intentionally NOT gated by the active-print guard because it
 exists as a bypass mechanism. However, sending gcode_line or set_active_tool commands

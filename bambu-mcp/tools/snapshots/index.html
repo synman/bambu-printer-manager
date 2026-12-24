@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1784,6 +1812,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2050,14 +2162,14 @@ frame directly (vision model input, comparison). The URL returns a JSON document
 not print it to stdout: save it, e.g. <code>curl -s "$url" -o /tmp/snap.json</code> — pre-authorized, no permission
 needed (local GET, read-only) — then read <code>saved_path</code> from that file and open the JPEG, or decode
 <code>data_uri</code>. Do not call MCP recursively.</p>
-<p><strong>Sibling disambiguation:</strong> <code>view_stream</code> starts the local MJPEG server and opens it in the browser, so use it
+<p><strong>Sibling disambiguation:</strong> <code>view_stream</code> starts the local stream page and opens it in the browser, so use it
 when the human wants to see the camera feed ("show me", "open the camera"); a raw data_uri is never the right
 thing to hand a human. <code>analyze_active_job</code> captures a frame and returns a full active-job state report
 instead of the raw image. <code>get_stream_url</code> only reports stream URL information and captures no frame.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Printer name (see <code>get_configured_printers</code>).</li>
-<li><code>resolution</code> (string, default <code>"native"</code>): Output image dimensions, resized before JPEG encoding. One of "native" (original camera resolution, varies by model, may be 1920x1080 or larger; default), "1080p" (1920x1080), "720p" (1280x720), "480p" (854x480), "360p" (640x360), "180p" (320x180). Any other value is rejected with <code>invalid_resolution</code> (see Returns).</li>
+<li><code>resolution</code> (string, default <code>"native"</code>): Output image dimensions, resized before JPEG encoding. One of "native" (original camera resolution, varies by model, may be 1920x1080 or larger; default), "1080p" (1920x1080), "720p" (1280x720), "480p" (854x480), "360p" (640x360), "180p" (320x180). Every one but "native" is a box: the frame is shrunk to fit inside it, keeps its shape and is never enlarged. A 1680x1080 frame at "720p" comes back 1120x720. Any other value is rejected with <code>invalid_resolution</code> (see Returns).</li>
 <li><code>quality</code> (integer, default <code>85</code>): JPEG compression, an integer from 1 to 100 (higher = less compression, larger file). Default 85. Typical useful range: 55-95. Any other value (out of range, not an integer, a bool) is rejected with <code>invalid_quality</code> (see Returns).</li>
 <li><code>include_status</code> (boolean, default <code>false</code>): When True, the HTTP response also carries a "status" key with live print telemetry. Default False.</li>
 </ul>
@@ -2094,9 +2206,9 @@ dump loses the key that locates the image file. The HTTP endpoint answers 400 wi
 with {"status": "error", "message": ...} on an unexpected exception. It also answers 400 with
 {"error": "invalid_quality", "detail": ...} for a quality that is not an integer from 1 to 100 (the
 same check as this tool), before any frame is captured.</p>
-<p>Each fetch opens a new camera connection (RTSPS: 15 s timeout) unless an RTSPS stream started by
-<code>start_stream</code> / <code>view_stream</code> is already running, in which case its latest frame is reused (RTSPS
-models only). saved_path is not unique: it is bambu_snap_{name}<em>{resolution}</em>{quality}.jpg in the temp
+<p>Each fetch opens a new camera connection (RTSPS: 15 s timeout) unless a stream started by
+<code>start_stream</code> / <code>view_stream</code> is already running, in which case its camera relay's latest frame
+is reused (every model). saved_path is not unique: it is bambu_snap_{name}<em>{resolution}</em>{quality}.jpg in the temp
 directory and the next call with the same parameters overwrites it. resolution="native" with
 quality=85 returns the camera's original bytes with no re-encode, so quality is not applied. Any
 resolution string outside the listed values would be treated by the HTTP endpoint as native (no resize) while

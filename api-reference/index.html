@@ -1674,6 +1674,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#activity_durations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        activity_durations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#printer-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2232,6 +2243,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -2246,7 +2285,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2268,14 +2307,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2982,6 +3021,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3216,7 +3339,7 @@ Set the heated bed temperature target.</p>
 <p><strong>Swagger UI</strong>: <a href="http://localhost:5000/api/docs#/default/set_chamber_target_temp"><code>GET /api/set_chamber_target_temp</code></a>
 Set the chamber temperature target.</p>
 <p><strong>Library method</strong>: <code>BambuPrinter.set_chamber_temp_target(value)</code></p>
-<p>If the printer has <code>capabilities.has_chamber_temp</code>, sends <code>SET_CHAMBER_TEMP_TARGET</code> followed by <code>SET_CHAMBER_AC_MODE</code> (mode <code>0</code> for targets below 40 °C, mode <code>1</code> for 40 °C and above). Otherwise only stores the value locally — used by the external <code>ChamberMonitor</code> integration.</p>
+<p>If the printer has <code>capabilities.has_chamber_temp</code>, sends <code>SET_CHAMBER_TEMP_TARGET</code> followed by <code>SET_CHAMBER_AC_MODE</code> (mode <code>0</code> for targets below 40 °C, mode <code>1</code> for 40 °C and above). Otherwise only stores the value locally. With <code>INTEGRATED_EXTERNAL_HEATER=TRUE</code> and <code>CHAMBER_MODE=relay</code>, the container instead publishes the target, not retained, to <code>&lt;CHAMBER_TOPIC_PREFIX&gt;/target/set</code>, and Home Assistant runs the thermostat. The relay stores Home Assistant's target back into the library from <code>&lt;CHAMBER_TOPIC_PREFIX&gt;/state</code>, so the stored value still drives the chamber card and the FINISH check.</p>
 <p><strong>Parameters</strong>:</p>
 <table>
 <thead>
@@ -3302,6 +3425,7 @@ Set auxiliary fan speed.</p>
 <p><strong>Swagger UI</strong>: <a href="http://localhost:5000/api/docs#/default/set_exhaust_fan_speed_target"><code>GET /api/set_exhaust_fan_speed_target</code></a>
 Set exhaust/chamber fan speed.</p>
 <p><strong>Library method</strong>: <code>BambuPrinter.set_exhaust_fan_speed_target_percent(value)</code></p>
+<p>With <code>INTEGRATED_EXTERNAL_EXHAUST_FAN=TRUE</code> and the fan relay configured, the container calls no library method: it publishes <code>100</code> for any value above 0, or <code>0</code>, not retained, to <code>&lt;EXHAUST_FAN_TOPIC_PREFIX&gt;/set</code>. With the flag on but the relay not configured, the library only stores the value and nothing reaches the fan.</p>
 <p><strong>Parameters</strong>:</p>
 <table>
 <thead>
@@ -4059,7 +4183,7 @@ Parse and return metadata for a specific <code>.3mf</code> file.</p>
 <h3 id="get-apiget_current_3mf_props">GET /api/get_current_3mf_props</h3>
 <p><strong>Swagger UI</strong>: <a href="http://localhost:5000/api/docs#/default/get_current_3mf_props"><code>GET /api/get_current_3mf_props</code></a>
 Return metadata for the currently active print job.</p>
-<p>Checks <code>printer.active_job_info.project_info</code> and returns it if <code>project_info.id</code> is non-empty.</p>
+<p>Checks <code>printer.active_job_info.project_info</code> and returns it if <code>project_info.id</code> is non-empty. On an H2 series or P2S, a job whose <code>.3mf</code> sits in the internal eMMC cache (Studio's "Print Plate") returns a partial project: <code>partial</code> is <code>true</code>, <code>id</code> is <code>mem:/16</code>, and <code>metadata</code> has only <code>thumbnail</code>, <code>filament</code> and <code>filament_extruders</code> (no <code>map</code>, <code>topimg</code> or <code>slicer_settings</code>). See <a href="../data-dictionary/#partial"><code>ProjectInfo.partial</code></a>.</p>
 <p><strong>Success Response</strong> (<code>200 OK</code>): <code>dataclasses.asdict(ProjectInfo)</code> with <code>"status": "success"</code> merged in. Same schema as <code>get_3mf_props_for_file</code>.</p>
 <p><strong>Error Response</strong> (<code>404 Not Found</code>):
 <div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a><a href="#__codelineno-11-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;No Job Found&quot;</span><span class="p">}</span>
@@ -4775,9 +4899,9 @@ Clear (truncate to zero bytes) <code>./output.log</code>.</p>
 <p><strong>Trigger</strong>: Emitted inside <code>on_printer_update(printer)</code> every time <code>BambuPrinter</code> calls its <code>on_update</code> callback. This happens on every incoming MQTT <code>push_status</code> message from the printer. It is also emitted by the <code>ChamberMonitor</code> thread when an external MQTT chamber temperature update is received.</p>
 <p>Before emitting, <code>on_printer_update</code> performs several automatic side-effects:</p>
 <ul>
-<li>If <code>gcode_state</code> transitions to <code>"FINISH"</code> and <code>integrated_external_heater</code> is <code>True</code> and <code>chamber_temp_target != 0</code> → calls <code>set_chamber_temp_target(0)</code>.</li>
+<li>If <code>gcode_state</code> transitions to <code>"FINISH"</code> and <code>integrated_external_heater</code> is <code>True</code> and <code>chamber_temp_target != 0</code> → calls <code>request_chamber_target(printer, 0)</code>: in relay mode it publishes <code>0</code> to <code>&lt;CHAMBER_TOPIC_PREFIX&gt;/target/set</code>, and in legacy mode it calls <code>set_chamber_temp_target(0)</code>.</li>
 <li>If <code>gcode_state</code> transitions to <code>"FINISH"</code> and the light is on → turns off the light.</li>
-<li>If <code>gcode_state</code> transitions to <code>"PREPARE"</code> or <code>"RUNNING"</code> from a non-<code>"PAUSE"</code> state → resets <code>gcode_state_durations</code>.</li>
+<li>If <code>gcode_state</code> transitions to <code>"PREPARE"</code> or <code>"RUNNING"</code> from a state other than <code>"PAUSE"</code> or <code>"PREPARE"</code> (a new job) → resets <code>gcode_state_durations</code> and <code>activity_durations</code>.</li>
 <li>If <code>gcode_state</code> transitions to <code>"RUNNING"</code> and the light is off → turns on the light.</li>
 <li>If the printer has a chamber door sensor and the door state changes → turns the light on when the door opens, and off when it closes (unless a job is running).</li>
 </ul>
@@ -4831,6 +4955,11 @@ Clear (truncate to zero bytes) <code>./output.log</code>.</p>
 <td><code>gcode_state_durations</code></td>
 <td>object</td>
 <td>Cumulative seconds spent in each <code>gcode_state</code> since the last job start.</td>
+</tr>
+<tr>
+<td><code>activity_durations</code></td>
+<td>object</td>
+<td>Seconds per activity and detail since the last job start, for the Job Activity chart.</td>
 </tr>
 <tr>
 <td><code>printer</code></td>
@@ -5019,7 +5148,7 @@ Clear (truncate to zero bytes) <code>./output.log</code>.</p>
 </table>
 <p>All fan values are in percent (0–100). Raw printer values on 0–15 scale are converted via <code>scaleFanSpeed()</code> before storage.</p>
 <h3 id="gcode_state_durations">gcode_state_durations</h3>
-<p>Cumulative elapsed seconds per <code>gcode_state</code> since the last job start (or application startup). Reset to an empty dict when <code>gcode_state</code> transitions to <code>PREPARE</code> or <code>RUNNING</code> from a non-<code>PAUSE</code> state.</p>
+<p>Cumulative elapsed seconds per <code>gcode_state</code> since the last job start (or application startup). Reset to an empty dict when a new job starts: <code>gcode_state</code> moves to <code>PREPARE</code> or <code>RUNNING</code> from a state other than <code>PAUSE</code> or <code>PREPARE</code>.</p>
 <div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1"></a><a href="#__codelineno-19-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2"></a><a href="#__codelineno-19-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;gcode_state_durations&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3"></a><a href="#__codelineno-19-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">    </span><span class="nt">&quot;IDLE&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">42.5</span><span class="p">,</span>
@@ -5030,40 +5159,50 @@ Clear (truncate to zero bytes) <code>./output.log</code>.</p>
 </span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8"></a><a href="#__codelineno-19-8"><span class="linenos" data-linenos="8 "></span></a><span class="w">  </span><span class="p">}</span>
 </span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9"></a><a href="#__codelineno-19-9"><span class="linenos" data-linenos="9 "></span></a><span class="p">}</span>
 </span></code></pre></div>
+<h3 id="activity_durations">activity_durations</h3>
+<p>What the printer was doing, <code>{activity: {detail: seconds}}</code>, cleared with <code>gcode_state_durations</code> when a new job starts. Each 2.5 s tick is classified by <code>api/helpers.py</code> <code>classify_activity</code>, because a printer can report <code>RUNNING</code> while it levels the bed, calibrates or swaps filament. In order: a job in <code>PAUSE</code> is <code>Paused</code>, with the reason as detail (<code>Filament change</code>, <code>Filament runout / AMS</code>, <code>User pause</code>, <code>Gcode pause</code>, <code>Error pause</code>, else <code>Paused</code>); a live spool step (<code>filament_step</code>) is a <code>Filament change</code> (<code>Cut</code>, <code>Pull back</code>, <code>Push new</code>, <code>Heat nozzle</code>, <code>Purge</code>, ...); <code>FINISH</code>, <code>FAILED</code> and <code>IDLE</code> ignore their stale stage (a spool step still counts); then the stage (<code>stg_cur</code>) decides <code>Preparing</code> and <code>Printing</code>. Activities: <code>Preparing</code>, <code>Printing</code>, <code>Filament change</code>, <code>Paused</code>, <code>Idle</code>. <code>Finished</code> and <code>Failed</code> are classified but not counted, since the printer stays in them until the next job. An activity with nothing finer uses its own name as the detail.</p>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1"></a><a href="#__codelineno-20-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2"></a><a href="#__codelineno-20-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;activity_durations&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3"></a><a href="#__codelineno-20-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">    </span><span class="nt">&quot;Preparing&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;Bed leveling&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">105.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;Heating&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">90.0</span><span class="p">},</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4"></a><a href="#__codelineno-20-4"><span class="linenos" data-linenos="4 "></span></a><span class="w">    </span><span class="nt">&quot;Printing&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;Printing&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">2557.5</span><span class="p">},</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5"></a><a href="#__codelineno-20-5"><span class="linenos" data-linenos="5 "></span></a><span class="w">    </span><span class="nt">&quot;Filament change&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;Cut&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">10.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;Pull back&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">7.5</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;Push new&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">17.5</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;Heat nozzle&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">10.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;Purge&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">27.5</span><span class="p">}</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6"></a><a href="#__codelineno-20-6"><span class="linenos" data-linenos="6 "></span></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7"></a><a href="#__codelineno-20-7"><span class="linenos" data-linenos="7 "></span></a><span class="p">}</span>
+</span></code></pre></div>
 <h3 id="printer-key">printer key</h3>
 <p>When <code>printer.recent_update</code> is truthy and <code>printer.printer_state.spools</code> is non-empty:
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1"></a><a href="#__codelineno-20-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="w"> </span><span class="nt">&quot;printer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1"></a><a href="#__codelineno-21-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="w"> </span><span class="nt">&quot;printer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 Full <code>BambuPrinter.toJson()</code> result.</p>
 <p>When no live data is available:
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1"></a><a href="#__codelineno-21-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="w"> </span><span class="nt">&quot;printer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;no data to send&quot;</span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1"></a><a href="#__codelineno-22-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="w"> </span><span class="nt">&quot;printer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;no data to send&quot;</span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div></p>
 <hr />
 <h2 id="error-handling">Error Handling</h2>
 <p>All endpoints are protected by Flask's <code>@app.errorhandler(500)</code> which returns:</p>
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1"></a><a href="#__codelineno-22-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2"></a><a href="#__codelineno-22-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span>
-</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3"></a><a href="#__codelineno-22-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">  </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ExceptionType: message text&quot;</span><span class="p">,</span>
-</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4"></a><a href="#__codelineno-22-4"><span class="linenos" data-linenos="4 "></span></a><span class="w">  </span><span class="nt">&quot;stacktrace&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Traceback (most recent call last):\n  ...&quot;</span>
-</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5"></a><a href="#__codelineno-22-5"><span class="linenos" data-linenos="5 "></span></a><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1"></a><a href="#__codelineno-23-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2"></a><a href="#__codelineno-23-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3"></a><a href="#__codelineno-23-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">  </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ExceptionType: message text&quot;</span><span class="p">,</span>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4"></a><a href="#__codelineno-23-4"><span class="linenos" data-linenos="4 "></span></a><span class="w">  </span><span class="nt">&quot;stacktrace&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Traceback (most recent call last):\n  ...&quot;</span>
+</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5"></a><a href="#__codelineno-23-5"><span class="linenos" data-linenos="5 "></span></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="304-not-modified">304 Not Modified</h3>
 <p>Returned only by <code>GET /api/printer</code> when no live data is available:
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1"></a><a href="#__codelineno-23-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;no data to send&quot;</span><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1"></a><a href="#__codelineno-24-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;no data to send&quot;</span><span class="p">}</span>
 </span></code></pre></div></p>
 <h3 id="404-not-found">404 Not Found</h3>
 <p>Returned by <code>GET /api/get_3mf_props_for_file</code> and <code>GET /api/get_current_3mf_props</code>:
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1"></a><a href="#__codelineno-24-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;No file found&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/path/to/file.3mf&quot;</span><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1"></a><a href="#__codelineno-25-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;No file found&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/path/to/file.3mf&quot;</span><span class="p">}</span>
 </span></code></pre></div>
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1"></a><a href="#__codelineno-25-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;No Job Found&quot;</span><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1"></a><a href="#__codelineno-26-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;No Job Found&quot;</span><span class="p">}</span>
 </span></code></pre></div></p>
 <h3 id="500-internal-server-error">500 Internal Server Error</h3>
 <p>Returned on any unhandled exception (including invalid enum names, missing required parameters, FTPS failures):
-<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1"></a><a href="#__codelineno-26-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2"></a><a href="#__codelineno-26-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3"></a><a href="#__codelineno-26-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">  </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;KeyError: &#39;INVALID_OPTION&#39;&quot;</span><span class="p">,</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4"></a><a href="#__codelineno-26-4"><span class="linenos" data-linenos="4 "></span></a><span class="w">  </span><span class="nt">&quot;stacktrace&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Traceback...&quot;</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5"></a><a href="#__codelineno-26-5"><span class="linenos" data-linenos="5 "></span></a><span class="p">}</span>
+<div class="language-json highlight"><span class="filename">JSON</span><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1"></a><a href="#__codelineno-27-1"><span class="linenos" data-linenos="1 "></span></a><span class="p">{</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2"></a><a href="#__codelineno-27-2"><span class="linenos" data-linenos="2 "></span></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;error&quot;</span><span class="p">,</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3"></a><a href="#__codelineno-27-3"><span class="linenos" data-linenos="3 "></span></a><span class="w">  </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;KeyError: &#39;INVALID_OPTION&#39;&quot;</span><span class="p">,</span>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4"></a><a href="#__codelineno-27-4"><span class="linenos" data-linenos="4 "></span></a><span class="w">  </span><span class="nt">&quot;stacktrace&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Traceback...&quot;</span>
+</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5"></a><a href="#__codelineno-27-5"><span class="linenos" data-linenos="5 "></span></a><span class="p">}</span>
 </span></code></pre></div></p>
 <hr />
 <h2 id="library-only-methods-no-http-route">Library-Only Methods (no HTTP route)</h2>
@@ -5118,6 +5257,11 @@ Full <code>BambuPrinter.toJson()</code> result.</p>
 <td>Publishes an arbitrary JSON string directly to the printer's MQTT request topic — bypasses all validation; <code>anything</code> must already be valid JSON.</td>
 </tr>
 <tr>
+<td><code>set_exhaust_fan_speed</code></td>
+<td><code>(value: int)</code></td>
+<td>For a printer whose exhaust fan is external (<code>BambuConfig.external_exhaust_fan</code>), injects its speed in percent into <code>climate.exhaust_fan_speed_percent</code> and <code>climate.zone_exhaust_percent</code>. Publishes nothing; bambu-printer-app's fan relay calls it from Home Assistant's state topic.</td>
+</tr>
+<tr>
 <td><code>set_spool_k_factor</code></td>
 <td><code>(tray_id, k_value, n_coef=1.4, nozzle_temp=-1, bed_temp=-1, max_volumetric_speed=-1)</code></td>
 <td><strong>Deprecated</strong> (broken on recent Bambu firmware) — use <code>select_extrusion_calibration_profile</code> instead.</td>
@@ -5128,94 +5272,105 @@ Full <code>BambuPrinter.toJson()</code> result.</p>
 <hr />
 <h2 id="environment-variables">Environment Variables</h2>
 <p>Required at startup:</p>
-<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1"></a><a href="#__codelineno-27-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">BAMBU_HOSTNAME</span><span class="o">=</span><span class="m">192</span>.168.1.100<span class="w">       </span><span class="c1"># Printer IP address</span>
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2"></a><a href="#__codelineno-27-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">BAMBU_ACCESS_CODE</span><span class="o">=</span><span class="m">12345678</span><span class="w">         </span><span class="c1"># 8-character printer access code</span>
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3"></a><a href="#__codelineno-27-3"><span class="linenos" data-linenos="3 "></span></a><span class="nv">BAMBU_SERIAL_NUMBER</span><span class="o">=</span>00M12345678901<span class="w"> </span><span class="c1"># Full printer serial number</span>
-</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4"></a><a href="#__codelineno-27-4"><span class="linenos" data-linenos="4 "></span></a><span class="nv">INTEGRATED_EXTERNAL_HEATER</span><span class="o">=</span>FALSE<span class="w">   </span><span class="c1"># Set TRUE to enable ChamberMonitor integration</span>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1"></a><a href="#__codelineno-28-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">BAMBU_HOSTNAME</span><span class="o">=</span><span class="m">192</span>.168.1.100<span class="w">       </span><span class="c1"># Printer IP address</span>
+</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2"></a><a href="#__codelineno-28-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">BAMBU_ACCESS_CODE</span><span class="o">=</span><span class="m">12345678</span><span class="w">         </span><span class="c1"># 8-character printer access code</span>
+</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3"></a><a href="#__codelineno-28-3"><span class="linenos" data-linenos="3 "></span></a><span class="nv">BAMBU_SERIAL_NUMBER</span><span class="o">=</span>00M12345678901<span class="w"> </span><span class="c1"># Full printer serial number</span>
+</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4"></a><a href="#__codelineno-28-4"><span class="linenos" data-linenos="4 "></span></a><span class="nv">INTEGRATED_EXTERNAL_HEATER</span><span class="o">=</span>FALSE<span class="w">   </span><span class="c1"># Set TRUE to enable the external chamber heater</span>
 </span></code></pre></div>
 <p><code>BAMBU_SERIAL_NUMBER</code> is validated at startup against <code>^[A-Za-z0-9]+$</code> — any other character (including <code>.</code>, <code>/</code>, or a leading <code>/</code> that <code>Path.__truediv__</code> would treat as absolute) exits the process before the server starts, since the value becomes a directory name under <code>./uploads/</code>.</p>
-<p>Optional — only used when <code>INTEGRATED_EXTERNAL_HEATER=TRUE</code>:</p>
-<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1"></a><a href="#__codelineno-28-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="m">192</span>.168.1.50
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2"></a><a href="#__codelineno-28-2"><span class="linenos" data-linenos=" 2 "></span></a><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="m">1883</span>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3"></a><a href="#__codelineno-28-3"><span class="linenos" data-linenos=" 3 "></span></a><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span>user
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4"></a><a href="#__codelineno-28-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span>password
-</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5"></a><a href="#__codelineno-28-5"><span class="linenos" data-linenos=" 5 "></span></a><span class="nv">CHAMBER_TARGET_TOPIC</span><span class="o">=</span>chamber/target
-</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6"></a><a href="#__codelineno-28-6"><span class="linenos" data-linenos=" 6 "></span></a><span class="nv">CHAMBER_TEMPERATURE_TOPIC</span><span class="o">=</span>chamber/temperature
-</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7"></a><a href="#__codelineno-28-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="nv">CHAMBER_REQUESTED_STATE_TOPIC</span><span class="o">=</span>chamber/set
-</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8"></a><a href="#__codelineno-28-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="nv">CHAMBER_CURRENT_STATE_TOPIC</span><span class="o">=</span>chamber/state
-</span><span id="__span-28-9"><a id="__codelineno-28-9" name="__codelineno-28-9"></a><a href="#__codelineno-28-9"><span class="linenos" data-linenos=" 9 "></span></a><span class="nv">CHAMBER_STATE_ON_VALUE</span><span class="o">=</span>ON
-</span><span id="__span-28-10"><a id="__codelineno-28-10" name="__codelineno-28-10"></a><a href="#__codelineno-28-10"><span class="linenos" data-linenos="10 "></span></a><span class="nv">CHAMBER_STATE_OFF_VALUE</span><span class="o">=</span>OFF
+<p>The MQTT broker for the chamber heater and the exhaust fan relay. The image leaves the host, user and password empty and the port at <code>1883</code>:</p>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1"></a><a href="#__codelineno-29-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="m">192</span>.168.1.50
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2"></a><a href="#__codelineno-29-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="m">1883</span>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3"></a><a href="#__codelineno-29-3"><span class="linenos" data-linenos="3 "></span></a><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span>user
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4"></a><a href="#__codelineno-29-4"><span class="linenos" data-linenos="4 "></span></a><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span>password
 </span></code></pre></div>
+<p>External chamber heater, with <code>INTEGRATED_EXTERNAL_HEATER=TRUE</code>. In relay mode Home Assistant runs the thermostat over <code>&lt;prefix&gt;/state</code> and <code>&lt;prefix&gt;/target/set</code>:</p>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1"></a><a href="#__codelineno-30-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">CHAMBER_MODE</span><span class="o">=</span>relay<span class="w">                 </span><span class="c1"># relay, or legacy (deprecated, the default)</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2"></a><a href="#__codelineno-30-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">CHAMBER_TOPIC_PREFIX</span><span class="o">=</span>bambu-a1-chamber
+</span></code></pre></div>
+<p>External exhaust fan, independent of the heater. Home Assistant switches the fan over <code>&lt;prefix&gt;/state</code> and <code>&lt;prefix&gt;/set</code>, and the container shows it as 0% or 100%:</p>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1"></a><a href="#__codelineno-31-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">INTEGRATED_EXTERNAL_EXHAUST_FAN</span><span class="o">=</span>TRUE
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2"></a><a href="#__codelineno-31-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">EXHAUST_FAN_TOPIC_PREFIX</span><span class="o">=</span>bambu-a1-exhaust-fan
+</span></code></pre></div>
+<p>Deprecated, read only by the legacy thermostat (<code>CHAMBER_MODE=legacy</code>):</p>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1"></a><a href="#__codelineno-32-1"><span class="linenos" data-linenos="1 "></span></a><span class="nv">CHAMBER_TARGET_TOPIC</span><span class="o">=</span>chamber/target
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2"></a><a href="#__codelineno-32-2"><span class="linenos" data-linenos="2 "></span></a><span class="nv">CHAMBER_TEMPERATURE_TOPIC</span><span class="o">=</span>chamber/temperature
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3"></a><a href="#__codelineno-32-3"><span class="linenos" data-linenos="3 "></span></a><span class="nv">CHAMBER_REQUESTED_STATE_TOPIC</span><span class="o">=</span>chamber/set
+</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4"></a><a href="#__codelineno-32-4"><span class="linenos" data-linenos="4 "></span></a><span class="nv">CHAMBER_CURRENT_STATE_TOPIC</span><span class="o">=</span>chamber/state
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5"></a><a href="#__codelineno-32-5"><span class="linenos" data-linenos="5 "></span></a><span class="nv">CHAMBER_STATE_ON_VALUE</span><span class="o">=</span>ON
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6"></a><a href="#__codelineno-32-6"><span class="linenos" data-linenos="6 "></span></a><span class="nv">CHAMBER_STATE_OFF_VALUE</span><span class="o">=</span>OFF
+</span></code></pre></div>
+<p>Setup, topic contracts and the Home Assistant reference automations for both features: <a href="../container/">container.md</a>, and the bambu-printer-app operators guide.</p>
 <hr />
 <h2 id="examples">Examples</h2>
 <h3 id="python">Python</h3>
-<div class="language-python highlight"><span class="filename">Python</span><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1"></a><a href="#__codelineno-29-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="kn">import</span> <span class="nn">requests</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2"></a><a href="#__codelineno-29-2"><span class="linenos" data-linenos=" 2 "></span></a>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3"></a><a href="#__codelineno-29-3"><span class="linenos" data-linenos=" 3 "></span></a><span class="c1"># Get printer status</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4"></a><a href="#__codelineno-29-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/printer&quot;</span><span class="p">)</span>
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5"></a><a href="#__codelineno-29-5"><span class="linenos" data-linenos=" 5 "></span></a><span class="n">printer</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6"></a><a href="#__codelineno-29-6"><span class="linenos" data-linenos=" 6 "></span></a>
-</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7"></a><a href="#__codelineno-29-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="c1"># Set bed temperature</span>
-</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8"></a><a href="#__codelineno-29-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/set_bed_target_temp?temp=60&quot;</span><span class="p">)</span>
-</span><span id="__span-29-9"><a id="__codelineno-29-9" name="__codelineno-29-9"></a><a href="#__codelineno-29-9"><span class="linenos" data-linenos=" 9 "></span></a>
-</span><span id="__span-29-10"><a id="__codelineno-29-10" name="__codelineno-29-10"></a><a href="#__codelineno-29-10"><span class="linenos" data-linenos="10 "></span></a><span class="c1"># Start print job (plate is required)</span>
-</span><span id="__span-29-11"><a id="__codelineno-29-11" name="__codelineno-29-11"></a><a href="#__codelineno-29-11"><span class="linenos" data-linenos="11 "></span></a><span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="__span-29-12"><a id="__codelineno-29-12" name="__codelineno-29-12"></a><a href="#__codelineno-29-12"><span class="linenos" data-linenos="12 "></span></a>    <span class="s2">&quot;filename&quot;</span><span class="p">:</span> <span class="s2">&quot;/test.3mf&quot;</span><span class="p">,</span>
-</span><span id="__span-29-13"><a id="__codelineno-29-13" name="__codelineno-29-13"></a><a href="#__codelineno-29-13"><span class="linenos" data-linenos="13 "></span></a>    <span class="s2">&quot;platenum&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-</span><span id="__span-29-14"><a id="__codelineno-29-14" name="__codelineno-29-14"></a><a href="#__codelineno-29-14"><span class="linenos" data-linenos="14 "></span></a>    <span class="s2">&quot;plate&quot;</span><span class="p">:</span> <span class="s2">&quot;COOL_PLATE&quot;</span><span class="p">,</span>
-</span><span id="__span-29-15"><a id="__codelineno-29-15" name="__codelineno-29-15"></a><a href="#__codelineno-29-15"><span class="linenos" data-linenos="15 "></span></a>    <span class="s2">&quot;use_ams&quot;</span><span class="p">:</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span>
-</span><span id="__span-29-16"><a id="__codelineno-29-16" name="__codelineno-29-16"></a><a href="#__codelineno-29-16"><span class="linenos" data-linenos="16 "></span></a>    <span class="s2">&quot;ams_mapping&quot;</span><span class="p">:</span> <span class="s2">&quot;[0,4]&quot;</span><span class="p">,</span>
-</span><span id="__span-29-17"><a id="__codelineno-29-17" name="__codelineno-29-17"></a><a href="#__codelineno-29-17"><span class="linenos" data-linenos="17 "></span></a>    <span class="s2">&quot;bl&quot;</span><span class="p">:</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span>
-</span><span id="__span-29-18"><a id="__codelineno-29-18" name="__codelineno-29-18"></a><a href="#__codelineno-29-18"><span class="linenos" data-linenos="18 "></span></a><span class="p">}</span>
-</span><span id="__span-29-19"><a id="__codelineno-29-19" name="__codelineno-29-19"></a><a href="#__codelineno-29-19"><span class="linenos" data-linenos="19 "></span></a><span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/print_3mf&quot;</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">)</span>
+<div class="language-python highlight"><span class="filename">Python</span><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1"></a><a href="#__codelineno-33-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="kn">import</span> <span class="nn">requests</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2"></a><a href="#__codelineno-33-2"><span class="linenos" data-linenos=" 2 "></span></a>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3"></a><a href="#__codelineno-33-3"><span class="linenos" data-linenos=" 3 "></span></a><span class="c1"># Get printer status</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4"></a><a href="#__codelineno-33-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/printer&quot;</span><span class="p">)</span>
+</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5"></a><a href="#__codelineno-33-5"><span class="linenos" data-linenos=" 5 "></span></a><span class="n">printer</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+</span><span id="__span-33-6"><a id="__codelineno-33-6" name="__codelineno-33-6"></a><a href="#__codelineno-33-6"><span class="linenos" data-linenos=" 6 "></span></a>
+</span><span id="__span-33-7"><a id="__codelineno-33-7" name="__codelineno-33-7"></a><a href="#__codelineno-33-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="c1"># Set bed temperature</span>
+</span><span id="__span-33-8"><a id="__codelineno-33-8" name="__codelineno-33-8"></a><a href="#__codelineno-33-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/set_bed_target_temp?temp=60&quot;</span><span class="p">)</span>
+</span><span id="__span-33-9"><a id="__codelineno-33-9" name="__codelineno-33-9"></a><a href="#__codelineno-33-9"><span class="linenos" data-linenos=" 9 "></span></a>
+</span><span id="__span-33-10"><a id="__codelineno-33-10" name="__codelineno-33-10"></a><a href="#__codelineno-33-10"><span class="linenos" data-linenos="10 "></span></a><span class="c1"># Start print job (plate is required)</span>
+</span><span id="__span-33-11"><a id="__codelineno-33-11" name="__codelineno-33-11"></a><a href="#__codelineno-33-11"><span class="linenos" data-linenos="11 "></span></a><span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-33-12"><a id="__codelineno-33-12" name="__codelineno-33-12"></a><a href="#__codelineno-33-12"><span class="linenos" data-linenos="12 "></span></a>    <span class="s2">&quot;filename&quot;</span><span class="p">:</span> <span class="s2">&quot;/test.3mf&quot;</span><span class="p">,</span>
+</span><span id="__span-33-13"><a id="__codelineno-33-13" name="__codelineno-33-13"></a><a href="#__codelineno-33-13"><span class="linenos" data-linenos="13 "></span></a>    <span class="s2">&quot;platenum&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span><span id="__span-33-14"><a id="__codelineno-33-14" name="__codelineno-33-14"></a><a href="#__codelineno-33-14"><span class="linenos" data-linenos="14 "></span></a>    <span class="s2">&quot;plate&quot;</span><span class="p">:</span> <span class="s2">&quot;COOL_PLATE&quot;</span><span class="p">,</span>
+</span><span id="__span-33-15"><a id="__codelineno-33-15" name="__codelineno-33-15"></a><a href="#__codelineno-33-15"><span class="linenos" data-linenos="15 "></span></a>    <span class="s2">&quot;use_ams&quot;</span><span class="p">:</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span>
+</span><span id="__span-33-16"><a id="__codelineno-33-16" name="__codelineno-33-16"></a><a href="#__codelineno-33-16"><span class="linenos" data-linenos="16 "></span></a>    <span class="s2">&quot;ams_mapping&quot;</span><span class="p">:</span> <span class="s2">&quot;[0,4]&quot;</span><span class="p">,</span>
+</span><span id="__span-33-17"><a id="__codelineno-33-17" name="__codelineno-33-17"></a><a href="#__codelineno-33-17"><span class="linenos" data-linenos="17 "></span></a>    <span class="s2">&quot;bl&quot;</span><span class="p">:</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span>
+</span><span id="__span-33-18"><a id="__codelineno-33-18" name="__codelineno-33-18"></a><a href="#__codelineno-33-18"><span class="linenos" data-linenos="18 "></span></a><span class="p">}</span>
+</span><span id="__span-33-19"><a id="__codelineno-33-19" name="__codelineno-33-19"></a><a href="#__codelineno-33-19"><span class="linenos" data-linenos="19 "></span></a><span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;http://localhost:5000/api/print_3mf&quot;</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">)</span>
 </span></code></pre></div>
 <h3 id="javascript-socketio-axios">JavaScript (Socket.IO + axios)</h3>
-<div class="language-javascript highlight"><span class="filename">JavaScript</span><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1"></a><a href="#__codelineno-30-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">io</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;socket.io-client&#39;</span><span class="p">;</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2"></a><a href="#__codelineno-30-2"><span class="linenos" data-linenos=" 2 "></span></a><span class="k">import</span><span class="w"> </span><span class="nx">axios</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;axios&#39;</span><span class="p">;</span>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3"></a><a href="#__codelineno-30-3"><span class="linenos" data-linenos=" 3 "></span></a>
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4"></a><a href="#__codelineno-30-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">BASE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;http://localhost:5000&#39;</span><span class="p">;</span>
-</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5"></a><a href="#__codelineno-30-5"><span class="linenos" data-linenos=" 5 "></span></a>
-</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6"></a><a href="#__codelineno-30-6"><span class="linenos" data-linenos=" 6 "></span></a><span class="c1">// Real-time updates via Socket.IO</span>
-</span><span id="__span-30-7"><a id="__codelineno-30-7" name="__codelineno-30-7"></a><a href="#__codelineno-30-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">io</span><span class="p">(</span><span class="nx">BASE</span><span class="p">);</span>
-</span><span id="__span-30-8"><a id="__codelineno-30-8" name="__codelineno-30-8"></a><a href="#__codelineno-30-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="nx">socket</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s1">&#39;printer_update&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-30-9"><a id="__codelineno-30-9" name="__codelineno-30-9"></a><a href="#__codelineno-30-9"><span class="linenos" data-linenos=" 9 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">printer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">printer</span><span class="p">;</span>
-</span><span id="__span-30-10"><a id="__codelineno-30-10" name="__codelineno-30-10"></a><a href="#__codelineno-30-10"><span class="linenos" data-linenos="10 "></span></a><span class="w">  </span><span class="c1">// data.tool.series is an array of {data, label, color}</span>
-</span><span id="__span-30-11"><a id="__codelineno-30-11" name="__codelineno-30-11"></a><a href="#__codelineno-30-11"><span class="linenos" data-linenos="11 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">toolSeries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">tool</span><span class="p">.</span><span class="nx">series</span><span class="p">;</span>
-</span><span id="__span-30-12"><a id="__codelineno-30-12" name="__codelineno-30-12"></a><a href="#__codelineno-30-12"><span class="linenos" data-linenos="12 "></span></a><span class="w">  </span><span class="c1">// data.bed.series is a plain object {data: [...]}</span>
-</span><span id="__span-30-13"><a id="__codelineno-30-13" name="__codelineno-30-13"></a><a href="#__codelineno-30-13"><span class="linenos" data-linenos="13 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">bedTemps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">bed</span><span class="p">.</span><span class="nx">series</span><span class="p">.</span><span class="nx">data</span><span class="p">;</span>
-</span><span id="__span-30-14"><a id="__codelineno-30-14" name="__codelineno-30-14"></a><a href="#__codelineno-30-14"><span class="linenos" data-linenos="14 "></span></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">&#39;gcode_state:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">printer</span><span class="p">.</span><span class="nx">_printer_state</span><span class="o">?</span><span class="p">.</span><span class="nx">gcode_state</span><span class="p">);</span>
-</span><span id="__span-30-15"><a id="__codelineno-30-15" name="__codelineno-30-15"></a><a href="#__codelineno-30-15"><span class="linenos" data-linenos="15 "></span></a><span class="p">});</span>
-</span><span id="__span-30-16"><a id="__codelineno-30-16" name="__codelineno-30-16"></a><a href="#__codelineno-30-16"><span class="linenos" data-linenos="16 "></span></a>
-</span><span id="__span-30-17"><a id="__codelineno-30-17" name="__codelineno-30-17"></a><a href="#__codelineno-30-17"><span class="linenos" data-linenos="17 "></span></a><span class="c1">// Control endpoints</span>
-</span><span id="__span-30-18"><a id="__codelineno-30-18" name="__codelineno-30-18"></a><a href="#__codelineno-30-18"><span class="linenos" data-linenos="18 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/set_light_state`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;on&#39;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
-</span><span id="__span-30-19"><a id="__codelineno-30-19" name="__codelineno-30-19"></a><a href="#__codelineno-30-19"><span class="linenos" data-linenos="19 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/set_speed_level`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">level</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;2&#39;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
-</span><span id="__span-30-20"><a id="__codelineno-30-20" name="__codelineno-30-20"></a><a href="#__codelineno-30-20"><span class="linenos" data-linenos="20 "></span></a>
-</span><span id="__span-30-21"><a id="__codelineno-30-21" name="__codelineno-30-21"></a><a href="#__codelineno-30-21"><span class="linenos" data-linenos="21 "></span></a><span class="c1">// Upload and print</span>
-</span><span id="__span-30-22"><a id="__codelineno-30-22" name="__codelineno-30-22"></a><a href="#__codelineno-30-22"><span class="linenos" data-linenos="22 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">formData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">FormData</span><span class="p">();</span>
-</span><span id="__span-30-23"><a id="__codelineno-30-23" name="__codelineno-30-23"></a><a href="#__codelineno-30-23"><span class="linenos" data-linenos="23 "></span></a><span class="nx">formData</span><span class="p">.</span><span class="nx">append</span><span class="p">(</span><span class="s1">&#39;myFile&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">fileInput</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
-</span><span id="__span-30-24"><a id="__codelineno-30-24" name="__codelineno-30-24"></a><a href="#__codelineno-30-24"><span class="linenos" data-linenos="24 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">post</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/upload_file_to_host`</span><span class="p">,</span><span class="w"> </span><span class="nx">formData</span><span class="p">);</span>
-</span><span id="__span-30-25"><a id="__codelineno-30-25" name="__codelineno-30-25"></a><a href="#__codelineno-30-25"><span class="linenos" data-linenos="25 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/upload_file_to_printer`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-30-26"><a id="__codelineno-30-26" name="__codelineno-30-26"></a><a href="#__codelineno-30-26"><span class="linenos" data-linenos="26 "></span></a><span class="w">  </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">src</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;model.3mf&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">dest</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;/prints/model.3mf&#39;</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-30-27"><a id="__codelineno-30-27" name="__codelineno-30-27"></a><a href="#__codelineno-30-27"><span class="linenos" data-linenos="27 "></span></a><span class="p">});</span>
-</span><span id="__span-30-28"><a id="__codelineno-30-28" name="__codelineno-30-28"></a><a href="#__codelineno-30-28"><span class="linenos" data-linenos="28 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/print_3mf`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-30-29"><a id="__codelineno-30-29" name="__codelineno-30-29"></a><a href="#__codelineno-30-29"><span class="linenos" data-linenos="29 "></span></a><span class="w">  </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">filename</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;/prints/model.3mf&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">plate</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;AUTO&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">platenum</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-30-30"><a id="__codelineno-30-30" name="__codelineno-30-30"></a><a href="#__codelineno-30-30"><span class="linenos" data-linenos="30 "></span></a><span class="p">});</span>
+<div class="language-javascript highlight"><span class="filename">JavaScript</span><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1"></a><a href="#__codelineno-34-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">io</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;socket.io-client&#39;</span><span class="p">;</span>
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2"></a><a href="#__codelineno-34-2"><span class="linenos" data-linenos=" 2 "></span></a><span class="k">import</span><span class="w"> </span><span class="nx">axios</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;axios&#39;</span><span class="p">;</span>
+</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3"></a><a href="#__codelineno-34-3"><span class="linenos" data-linenos=" 3 "></span></a>
+</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4"></a><a href="#__codelineno-34-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">BASE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;http://localhost:5000&#39;</span><span class="p">;</span>
+</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5"></a><a href="#__codelineno-34-5"><span class="linenos" data-linenos=" 5 "></span></a>
+</span><span id="__span-34-6"><a id="__codelineno-34-6" name="__codelineno-34-6"></a><a href="#__codelineno-34-6"><span class="linenos" data-linenos=" 6 "></span></a><span class="c1">// Real-time updates via Socket.IO</span>
+</span><span id="__span-34-7"><a id="__codelineno-34-7" name="__codelineno-34-7"></a><a href="#__codelineno-34-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">io</span><span class="p">(</span><span class="nx">BASE</span><span class="p">);</span>
+</span><span id="__span-34-8"><a id="__codelineno-34-8" name="__codelineno-34-8"></a><a href="#__codelineno-34-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="nx">socket</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s1">&#39;printer_update&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-34-9"><a id="__codelineno-34-9" name="__codelineno-34-9"></a><a href="#__codelineno-34-9"><span class="linenos" data-linenos=" 9 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">printer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">printer</span><span class="p">;</span>
+</span><span id="__span-34-10"><a id="__codelineno-34-10" name="__codelineno-34-10"></a><a href="#__codelineno-34-10"><span class="linenos" data-linenos="10 "></span></a><span class="w">  </span><span class="c1">// data.tool.series is an array of {data, label, color}</span>
+</span><span id="__span-34-11"><a id="__codelineno-34-11" name="__codelineno-34-11"></a><a href="#__codelineno-34-11"><span class="linenos" data-linenos="11 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">toolSeries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">tool</span><span class="p">.</span><span class="nx">series</span><span class="p">;</span>
+</span><span id="__span-34-12"><a id="__codelineno-34-12" name="__codelineno-34-12"></a><a href="#__codelineno-34-12"><span class="linenos" data-linenos="12 "></span></a><span class="w">  </span><span class="c1">// data.bed.series is a plain object {data: [...]}</span>
+</span><span id="__span-34-13"><a id="__codelineno-34-13" name="__codelineno-34-13"></a><a href="#__codelineno-34-13"><span class="linenos" data-linenos="13 "></span></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">bedTemps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">bed</span><span class="p">.</span><span class="nx">series</span><span class="p">.</span><span class="nx">data</span><span class="p">;</span>
+</span><span id="__span-34-14"><a id="__codelineno-34-14" name="__codelineno-34-14"></a><a href="#__codelineno-34-14"><span class="linenos" data-linenos="14 "></span></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">&#39;gcode_state:&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">printer</span><span class="p">.</span><span class="nx">_printer_state</span><span class="o">?</span><span class="p">.</span><span class="nx">gcode_state</span><span class="p">);</span>
+</span><span id="__span-34-15"><a id="__codelineno-34-15" name="__codelineno-34-15"></a><a href="#__codelineno-34-15"><span class="linenos" data-linenos="15 "></span></a><span class="p">});</span>
+</span><span id="__span-34-16"><a id="__codelineno-34-16" name="__codelineno-34-16"></a><a href="#__codelineno-34-16"><span class="linenos" data-linenos="16 "></span></a>
+</span><span id="__span-34-17"><a id="__codelineno-34-17" name="__codelineno-34-17"></a><a href="#__codelineno-34-17"><span class="linenos" data-linenos="17 "></span></a><span class="c1">// Control endpoints</span>
+</span><span id="__span-34-18"><a id="__codelineno-34-18" name="__codelineno-34-18"></a><a href="#__codelineno-34-18"><span class="linenos" data-linenos="18 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/set_light_state`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;on&#39;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+</span><span id="__span-34-19"><a id="__codelineno-34-19" name="__codelineno-34-19"></a><a href="#__codelineno-34-19"><span class="linenos" data-linenos="19 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/set_speed_level`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">level</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;2&#39;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+</span><span id="__span-34-20"><a id="__codelineno-34-20" name="__codelineno-34-20"></a><a href="#__codelineno-34-20"><span class="linenos" data-linenos="20 "></span></a>
+</span><span id="__span-34-21"><a id="__codelineno-34-21" name="__codelineno-34-21"></a><a href="#__codelineno-34-21"><span class="linenos" data-linenos="21 "></span></a><span class="c1">// Upload and print</span>
+</span><span id="__span-34-22"><a id="__codelineno-34-22" name="__codelineno-34-22"></a><a href="#__codelineno-34-22"><span class="linenos" data-linenos="22 "></span></a><span class="kd">const</span><span class="w"> </span><span class="nx">formData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">FormData</span><span class="p">();</span>
+</span><span id="__span-34-23"><a id="__codelineno-34-23" name="__codelineno-34-23"></a><a href="#__codelineno-34-23"><span class="linenos" data-linenos="23 "></span></a><span class="nx">formData</span><span class="p">.</span><span class="nx">append</span><span class="p">(</span><span class="s1">&#39;myFile&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">fileInput</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+</span><span id="__span-34-24"><a id="__codelineno-34-24" name="__codelineno-34-24"></a><a href="#__codelineno-34-24"><span class="linenos" data-linenos="24 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">post</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/upload_file_to_host`</span><span class="p">,</span><span class="w"> </span><span class="nx">formData</span><span class="p">);</span>
+</span><span id="__span-34-25"><a id="__codelineno-34-25" name="__codelineno-34-25"></a><a href="#__codelineno-34-25"><span class="linenos" data-linenos="25 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/upload_file_to_printer`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-34-26"><a id="__codelineno-34-26" name="__codelineno-34-26"></a><a href="#__codelineno-34-26"><span class="linenos" data-linenos="26 "></span></a><span class="w">  </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">src</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;model.3mf&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">dest</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;/prints/model.3mf&#39;</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-34-27"><a id="__codelineno-34-27" name="__codelineno-34-27"></a><a href="#__codelineno-34-27"><span class="linenos" data-linenos="27 "></span></a><span class="p">});</span>
+</span><span id="__span-34-28"><a id="__codelineno-34-28" name="__codelineno-34-28"></a><a href="#__codelineno-34-28"><span class="linenos" data-linenos="28 "></span></a><span class="k">await</span><span class="w"> </span><span class="nx">axios</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">BASE</span><span class="si">}</span><span class="sb">/api/print_3mf`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-34-29"><a id="__codelineno-34-29" name="__codelineno-34-29"></a><a href="#__codelineno-34-29"><span class="linenos" data-linenos="29 "></span></a><span class="w">  </span><span class="nx">params</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">filename</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;/prints/model.3mf&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">plate</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;AUTO&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">platenum</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-34-30"><a id="__codelineno-34-30" name="__codelineno-34-30"></a><a href="#__codelineno-34-30"><span class="linenos" data-linenos="30 "></span></a><span class="p">});</span>
 </span></code></pre></div>
 <h3 id="curl">cURL</h3>
-<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1"></a><a href="#__codelineno-31-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="c1"># Printer info</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2"></a><a href="#__codelineno-31-2"><span class="linenos" data-linenos=" 2 "></span></a>curl<span class="w"> </span>http://localhost:5000/api/printer
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3"></a><a href="#__codelineno-31-3"><span class="linenos" data-linenos=" 3 "></span></a>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4"></a><a href="#__codelineno-31-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="c1"># Set chamber temperature</span>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5"></a><a href="#__codelineno-31-5"><span class="linenos" data-linenos=" 5 "></span></a>curl<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/set_chamber_target_temp?temp=45&quot;</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6"></a><a href="#__codelineno-31-6"><span class="linenos" data-linenos=" 6 "></span></a>
-</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7"></a><a href="#__codelineno-31-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="c1"># Send G-code (multiple commands with |)</span>
-</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8"></a><a href="#__codelineno-31-8"><span class="linenos" data-linenos=" 8 "></span></a>curl<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/send_gcode?gcode=G28|G1 Z10 F600&quot;</span>
-</span><span id="__span-31-9"><a id="__codelineno-31-9" name="__codelineno-31-9"></a><a href="#__codelineno-31-9"><span class="linenos" data-linenos=" 9 "></span></a>
-</span><span id="__span-31-10"><a id="__codelineno-31-10" name="__codelineno-31-10"></a><a href="#__codelineno-31-10"><span class="linenos" data-linenos="10 "></span></a><span class="c1"># Upload file</span>
-</span><span id="__span-31-11"><a id="__codelineno-31-11" name="__codelineno-31-11"></a><a href="#__codelineno-31-11"><span class="linenos" data-linenos="11 "></span></a>curl<span class="w"> </span>-F<span class="w"> </span><span class="s2">&quot;myFile=@model.3mf&quot;</span><span class="w"> </span>http://localhost:5000/api/upload_file_to_host
-</span><span id="__span-31-12"><a id="__codelineno-31-12" name="__codelineno-31-12"></a><a href="#__codelineno-31-12"><span class="linenos" data-linenos="12 "></span></a>
-</span><span id="__span-31-13"><a id="__codelineno-31-13" name="__codelineno-31-13"></a><a href="#__codelineno-31-13"><span class="linenos" data-linenos="13 "></span></a><span class="c1"># Download SD card file</span>
-</span><span id="__span-31-14"><a id="__codelineno-31-14" name="__codelineno-31-14"></a><a href="#__codelineno-31-14"><span class="linenos" data-linenos="14 "></span></a>curl<span class="w"> </span>-o<span class="w"> </span>downloaded.3mf<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/download_file_from_printer?src=/test.3mf&quot;</span>
+<div class="language-bash highlight"><span class="filename">Bash</span><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1"></a><a href="#__codelineno-35-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="c1"># Printer info</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2"></a><a href="#__codelineno-35-2"><span class="linenos" data-linenos=" 2 "></span></a>curl<span class="w"> </span>http://localhost:5000/api/printer
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3"></a><a href="#__codelineno-35-3"><span class="linenos" data-linenos=" 3 "></span></a>
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4"></a><a href="#__codelineno-35-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="c1"># Set chamber temperature</span>
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5"></a><a href="#__codelineno-35-5"><span class="linenos" data-linenos=" 5 "></span></a>curl<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/set_chamber_target_temp?temp=45&quot;</span>
+</span><span id="__span-35-6"><a id="__codelineno-35-6" name="__codelineno-35-6"></a><a href="#__codelineno-35-6"><span class="linenos" data-linenos=" 6 "></span></a>
+</span><span id="__span-35-7"><a id="__codelineno-35-7" name="__codelineno-35-7"></a><a href="#__codelineno-35-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="c1"># Send G-code (multiple commands with |)</span>
+</span><span id="__span-35-8"><a id="__codelineno-35-8" name="__codelineno-35-8"></a><a href="#__codelineno-35-8"><span class="linenos" data-linenos=" 8 "></span></a>curl<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/send_gcode?gcode=G28|G1 Z10 F600&quot;</span>
+</span><span id="__span-35-9"><a id="__codelineno-35-9" name="__codelineno-35-9"></a><a href="#__codelineno-35-9"><span class="linenos" data-linenos=" 9 "></span></a>
+</span><span id="__span-35-10"><a id="__codelineno-35-10" name="__codelineno-35-10"></a><a href="#__codelineno-35-10"><span class="linenos" data-linenos="10 "></span></a><span class="c1"># Upload file</span>
+</span><span id="__span-35-11"><a id="__codelineno-35-11" name="__codelineno-35-11"></a><a href="#__codelineno-35-11"><span class="linenos" data-linenos="11 "></span></a>curl<span class="w"> </span>-F<span class="w"> </span><span class="s2">&quot;myFile=@model.3mf&quot;</span><span class="w"> </span>http://localhost:5000/api/upload_file_to_host
+</span><span id="__span-35-12"><a id="__codelineno-35-12" name="__codelineno-35-12"></a><a href="#__codelineno-35-12"><span class="linenos" data-linenos="12 "></span></a>
+</span><span id="__span-35-13"><a id="__codelineno-35-13" name="__codelineno-35-13"></a><a href="#__codelineno-35-13"><span class="linenos" data-linenos="13 "></span></a><span class="c1"># Download SD card file</span>
+</span><span id="__span-35-14"><a id="__codelineno-35-14" name="__codelineno-35-14"></a><a href="#__codelineno-35-14"><span class="linenos" data-linenos="14 "></span></a>curl<span class="w"> </span>-o<span class="w"> </span>downloaded.3mf<span class="w"> </span><span class="s2">&quot;http://localhost:5000/api/download_file_from_printer?src=/test.3mf&quot;</span>
 </span></code></pre></div>
 <hr />
 <h2 id="data-models">Data Models</h2>

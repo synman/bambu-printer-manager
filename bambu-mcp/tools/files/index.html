@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1949,6 +1977,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2170,7 +2282,7 @@ success; <code>contents</code> is the printer library's SD card listing taken af
 creation. It is null when that listing failed; the folder itself was created either
 way, so the tool still returns success. Errors are <code>{"error": str}</code>:
 the <code>_permission_denied</code> refusal when <code>user_permission</code> is False,
-<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>"Error creating folder: &lt;exception&gt;"</code>.</p>
+<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>{"error": "Error creating folder: &lt;exception&gt;"}</code>.</p>
 <h2 id="delete_file">delete_file</h2>
 <p><strong>Delete SD Card File</strong> · write, destructive · needs <code>user_permission=True</code></p>
 <p>Delete a file or folder from the printer's SD card.</p>
@@ -2195,7 +2307,7 @@ success; <code>contents</code> is the printer library's cached SD card tree with
 entry removed (null if the cache is empty: never populated, or cleared by a listing the
 library reported as failed). Errors are <code>{"error": str}</code>:
 the <code>_permission_denied</code> refusal when <code>user_permission</code> is False,
-<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>"Error deleting file: &lt;exception&gt;"</code>.</p>
+<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>{"error": "Error deleting file: &lt;exception&gt;"}</code>.</p>
 <h2 id="download_file">download_file</h2>
 <p><strong>Download SD Card File</strong> · write, destructive · needs <code>user_permission=True</code></p>
 <p>Download a file from the printer's SD card to the local filesystem.</p>
@@ -2216,14 +2328,14 @@ transfer any file.</p>
 <ul>
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
 <li><code>remote_path</code> (string, required): Full path of the file on the printer's SD card.</li>
-<li><code>local_path</code> (string, required): Destination path on this host.</li>
+<li><code>local_path</code> (string, required): Destination path on the machine running this server.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>{"success": True, "remote_path": &lt;remote_path&gt;, "local_path": &lt;local_path&gt;}</code> on
 success. Errors are <code>{"error": str}</code>: the <code>_permission_denied</code> refusal when
 <code>user_permission</code> is False, <code>"Printer '&lt;name&gt;' not connected"</code>, or
-<code>"Error downloading file: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error downloading file: &lt;exception&gt;"}</code>.</p>
 <h2 id="get_3mf_entry_by_id">get_3mf_entry_by_id</h2>
 <p><strong>Find 3MF Entry By Path</strong> · read-only</p>
 <p>Search the SD card 3MF file tree for the entry with a given full path.</p>
@@ -2243,7 +2355,7 @@ exact-path lookup over the full tree rather than the .3mf-only tree.</p>
 <code>name</code>, <code>size</code> (bytes), <code>timestamp</code> (epoch) and <code>children</code> (directories
 only). Errors are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</code>,
 <code>"Failed to retrieve SD card contents"</code>, <code>"Not found: &lt;target_id&gt;"</code> when no entry
-matches, or <code>"Error searching SD card: &lt;exception&gt;"</code>.</p>
+matches, or <code>{"error": "Error searching SD card: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The search is a depth-first walk of the tree returned by <code>get_sdcard_3mf_files()</code>,
 which runs a live FTPS listing and refreshes the printer library's cache before
@@ -2266,7 +2378,7 @@ the whole tree of every file, not just .3mf files.</p>
 <code>name</code>, <code>size</code> (bytes), <code>timestamp</code> (epoch) and <code>children</code> (directories
 only). Errors are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</code>,
 <code>"Failed to retrieve SD card contents"</code>, <code>"Not found: &lt;target_name&gt;"</code> when no
-entry matches, or <code>"Error searching SD card: &lt;exception&gt;"</code>.</p>
+entry matches, or <code>{"error": "Error searching SD card: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The search is a depth-first walk of the tree returned by <code>get_sdcard_3mf_files()</code>,
 which runs a live FTPS listing and refreshes the printer library's cache before
@@ -2324,8 +2436,8 @@ counts, times), not the project's metadata.</p>
 currently running or paused."}</code> on every call, even mid-print: the tool reads
 <code>gcode_state</code> from the job record, which has no such field, so the state is always
 empty and the no-job branch is always taken. The other errors are <code>{"error": str}</code>:
-<code>"Printer '&lt;name&gt;' not connected"</code> and <code>"Error retrieving current job project info
-for '&lt;name&gt;': &lt;exception&gt;"</code>. The intended (currently unreachable) success value is the
+<code>"Printer '&lt;name&gt;' not connected"</code> and <code>{"error": "Error retrieving current job project info
+for '&lt;name&gt;': &lt;exception&gt;"}</code>. The intended (currently unreachable) success value is the
 <code>get_project_info</code> result for the active job's file and plate plus a <code>"gcode_state"</code>
 key.</p>
 <p><strong>Notes</strong></p>
@@ -2336,8 +2448,8 @@ its <code>project_info</code> rather than from <code>gcode_file</code> (which is
 means unknown. When <code>include_images=True</code> the intended response carries raw base64
 data URIs which may exceed the CLI inline display limit. The HTTP route
 <code>GET http://localhost:{api_port}/api/get_current_3mf_props?printer={name}</code> returns the
-active job's cached project info. Call <code>kb_get('bambu-http-files')</code> for full route
-docs. Pre-authorized, no human permission needed.</p>
+active job's cached project info. The full route list is at <code>/api/docs</code> on the same
+port. Pre-authorized, no human permission needed.</p>
 <h2 id="get_file_info">get_file_info</h2>
 <p><strong>Get SD Card File Info</strong> · read-only</p>
 <p>Return metadata for a specific file on the printer's SD card.</p>
@@ -2357,7 +2469,7 @@ same exact-path lookup but only over the .3mf-only tree.</p>
 also carries <code>children</code>. Errors are <code>{"error": str}</code>:
 <code>"Printer '&lt;name&gt;' not connected"</code>, <code>"Failed to retrieve SD card contents"</code>
 (the library reported the listing as failed, see Notes), <code>"File not found:
-&lt;file_path&gt;"</code>, or <code>"Error getting file info: &lt;exception&gt;"</code>.</p>
+&lt;file_path&gt;"</code>, or <code>{"error": "Error getting file info: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Every call retrieves the full SD card listing live over FTPS (which also repopulates
 the printer library's cached tree) and then searches it. A listing that failed (a
@@ -2392,11 +2504,11 @@ src&gt;, "plate_num": &lt;the plate_num you PASSED, not necessarily the plate re
 are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</code>,
 <code>"Could not retrieve project info for '&lt;file_path&gt;'"</code>,
 <code>"No thumbnail image available for plate &lt;plate_num&gt;"</code>, or
-<code>"Error retrieving plate image: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error retrieving plate image: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The result is a raw base64 data URI, which may exceed the CLI inline display limit.
-If output is truncated, call <code>kb_get('bambu-http-files')</code> for the equivalent HTTP
-endpoints, then use bash/curl to retrieve the data directly; this is pre-authorized
+If output is truncated, find the equivalent HTTP endpoints at <code>/api/docs</code>
+on the API port, then use bash/curl to retrieve the data directly; this is pre-authorized
 and requires no human permission. The .3mf may be downloaded over FTPS and its
 metadata cache written as a side effect.</p>
 <h2 id="get_plate_topview">get_plate_topview</h2>
@@ -2429,11 +2541,11 @@ src&gt;, "plate_num": &lt;the plate_num you PASSED, not necessarily the plate re
 are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</code>,
 <code>"Could not retrieve project info for '&lt;file_path&gt;'"</code>,
 <code>"No topimg image available for plate &lt;plate_num&gt;"</code>, or
-<code>"Error retrieving plate image: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error retrieving plate image: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The result is a raw base64 data URI, which may exceed the CLI inline display limit.
-If output is truncated, call <code>kb_get('bambu-http-files')</code> for the equivalent HTTP
-endpoints, then use bash/curl to retrieve the data directly; this is pre-authorized
+If output is truncated, find the equivalent HTTP endpoints at <code>/api/docs</code>
+on the API port, then use bash/curl to retrieve the data directly; this is pre-authorized
 and requires no human permission. The .3mf may be downloaded over FTPS and its
 metadata cache written as a side effect.</p>
 <h2 id="get_project_info">get_project_info</h2>
@@ -2457,7 +2569,7 @@ boxes before choosing a plate, building a print summary, or calling <code>print_
 <code>md5</code>, <code>plate_num</code>, <code>plates</code> and <code>metadata</code> (see Notes for the key fields).
 Errors are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</code>,
 <code>"Could not retrieve project info for '&lt;file_path&gt;'"</code>, or
-<code>"Error getting project info: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error getting project info: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The .3mf file is created by BambuStudio or OrcaSlicer, the slicing applications that
 turn .STL/.3MF model files into printable G-code and package everything into a .3mf
@@ -2517,8 +2629,8 @@ same derivation, so a caller passes no holder.</p>
 <li>To map to image pixel coords (origin top-left): flip Y, pixel_y = img_height -
   (y_mm / bed_h * img_height).</li>
 <li>Apply uniform scale: scale = min(img_w / bed_w, img_h / bed_h); add centring offsets.</li>
-<li>Bed dimensions by model (mm, W x H): H2D/H2S=350x320,
-  X1C/X1/X1E/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.</li>
+<li>Bed dimensions by model (mm, W x H): H2D/H2D_PRO/H2S=350x320,
+  H2C/H3C/A2L=330x320, X1C/X1/X1E/X2D/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.</li>
 <li>Use <code>printer.config.printer_model.value</code> to get the model string for dimension lookup.</li>
 </ul>
 <p>Cross-tool link: <code>bbox_objects[].id</code> values are the identify_id integers required by
@@ -2527,7 +2639,7 @@ same derivation, so a caller passes no holder.</p>
 <p>When <code>include_images=True</code> the response carries raw base64 data URIs which may
 exceed the CLI inline display limit. If output is truncated, use the HTTP fallback:
 <code>GET http://localhost:{api_port}/api/get_3mf_props_for_file?printer={name}&amp;file={file_path}&amp;plate={plate_num}</code>.
-Call <code>kb_get('bambu-http-files')</code> for full route docs. Pre-authorized, no human
+The full route list is at <code>/api/docs</code> on the same port. Pre-authorized, no human
 permission needed.</p>
 <h2 id="list_sdcard_files">list_sdcard_files</h2>
 <p><strong>List SD Card Files</strong> · read-only</p>
@@ -2554,7 +2666,7 @@ almost every real listing) comes back instead as the gzip envelope
 "compressed_size_bytes", "data"}</code>. Errors are <code>{"error": str}</code>:
 <code>"Printer '&lt;name&gt;' not connected"</code>, <code>"Failed to retrieve SD card contents"</code>,
 <code>{"error": "Path not found: &lt;path&gt;", "path": &lt;path&gt;}</code>, or
-<code>"Error listing SD card: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error listing SD card: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Use it as a hierarchy: <code>list_sdcard_files(name)</code> for the full top-level tree,
 <code>list_sdcard_files(name, "/cache/")</code> for only the /cache subtree,
@@ -2584,20 +2696,23 @@ annotation or opening anything.</p>
 <p><strong>Returns</strong></p>
 <p><code>{"success": True, "path": &lt;PNG path under /tmp&gt;, "plate": &lt;the plate_num you
 PASSED, not necessarily the plate rendered&gt;, "objects": &lt;bounding-box object count&gt;,
-"unique_parts": &lt;distinct part name count&gt;, "bed_mm": "&lt;W&gt;x&lt;H&gt;"}</code> on success.
+"unique_parts": &lt;distinct part name count&gt;, "bed_mm": "&lt;W&gt;x&lt;H&gt;", "url": &lt;link to the
+image, or null&gt;}</code> on success. Give the human <code>url</code> when the server runs on another
+machine: it opens nothing there.
 <code>objects</code> and <code>unique_parts</code> COUNT wipe-tower entries, and the wipe tower is drawn
 on the image and listed in the legend; unlike <code>open_plate_viewer</code> this tool applies
 no wipe_tower filter, so subtract entries whose name contains <code>wipe_tower</code> when
 reporting a part count. Errors are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not
 connected"</code>, <code>"Could not retrieve project info for plate &lt;plate_num&gt;"</code>,
 <code>"No top-down image available for this plate"</code>, <code>"No bounding-box objects found for
-this plate"</code>, or <code>"Error building plate layout: &lt;exception&gt;"</code>.</p>
+this plate"</code>, or <code>{"error": "Error building plate layout: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The PNG is saved to <code>/tmp/plate_layout_&lt;name&gt;_p&lt;plate_num&gt;.png</code> (overwriting any
 earlier one) and opened in the default viewer. Reading the project info may download
 the .3mf over FTPS and write the local metadata cache.</p>
-<p>Bed dimensions are selected by printer model (mm, W x H): H2D/H2S=350x320,
-X1C/X1/X1E/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Bed dimensions are selected by printer model (mm, W x H): H2D/H2D_PRO/H2S=350x320,
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  H2C/H3C/A2L=330x320, X1C/X1/X1E/X2D/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.
+</span></code></pre></div>
 <p>Coordinate mapping applied internally:</p>
 <ul>
 <li>Slicer bbox coordinates use a bottom-left origin (mm); the image uses a top-left origin.</li>
@@ -2627,9 +2742,10 @@ agent rather than opening anything for the human.</p>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>{"success": True, "path": &lt;path of the HTML file written under /tmp&gt;, "plates":
-&lt;number of plates shown&gt;}</code> on success. Errors are <code>{"error": str}</code>:
+&lt;number of plates shown&gt;, "url": &lt;link to the page, or null&gt;}</code> on success. Give the
+human <code>url</code> when the server runs on another machine: it opens nothing there. Errors are <code>{"error": str}</code>:
 <code>"Printer '&lt;name&gt;' not connected"</code>, <code>"Could not retrieve project info for '&lt;file_path&gt;'"</code>, or
-<code>"Error building plate viewer: &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error building plate viewer: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Fetches project info for the plates via the local cache (the .3mf may be downloaded
 over FTPS and the cache written on a miss), embeds the base64 images directly in the
@@ -2646,7 +2762,7 @@ once, and the listing of the SD card is refreshed once for the whole batch.</p>
 from the spools the printer last reported loaded.</p>
 <p><strong>WHEN to use:</strong> STEP 1 of the <code>print_file</code> confirmation gate. Call it, then show the
 result in the summary: each filament to its tray_id with the spool it matched, its colour
-distance, and a BPA match label (Excellent Match / Good Match / Type Match / Color Match
+distance, and a the print app match label (Excellent Match / Good Match / Type Match / Color Match
 Only / Poor Match).</p>
 <p><strong>Sibling disambiguation:</strong> <code>preview_ams_mapping</code> is read-only and never prints;
 <code>print_file</code> runs the same resolution and then starts the physical print.
@@ -2701,14 +2817,15 @@ plates to the human.</p>
 <ul>
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
 <li><code>file_path</code> (string, required): Full SD card path of the .3mf file to print.</li>
-<li><code>plate_num</code> (integer, default <code>1</code>): Plate to print (default 1).</li>
+<li><code>plate_num</code> (integer, default <code>1</code>): Plate to print (default 1). Check that the plate exists first (<code>plates</code> from <code>get_project_info</code>): for a plate that does not exist the mapping preview reads another plate, while the command still sends the number given.</li>
 <li><code>bed_type</code> (string, default <code>"auto"</code>): One of <code>auto</code>, <code>cool_plate</code>, <code>eng_plate</code>, <code>hot_plate</code>, <code>textured_plate</code> (case-insensitive); any other value silently falls back to <code>auto</code>. <code>cool_plate</code> = smooth cold plate (PLA, TPU at low temp); <code>eng_plate</code> = smooth engineering plate (PETG, PA, ABS); <code>hot_plate</code> = smooth high-temp plate (ASA, PC); <code>textured_plate</code> = textured PEI surface (good general-purpose adhesion); <code>auto</code> = let the printer decide based on the sliced settings in the file. Default <code>"auto"</code>.</li>
 <li><code>use_ams</code> (boolean, default <code>true</code>): True (default) loads filament from AMS slots, with the mapping resolved as described under <code>ams_mapping</code>. False prints using only the external spool holder (single-colour prints without AMS): leave <code>ams_mapping</code> empty, and bpm derives the holder for each filament from the plate's own extruder assignment (right holder for a filament sliced for the right extruder, left holder for the left) and refuses the print with an error when the plate has no extruder map. The holder cannot be chosen.</li>
-<li><code>ams_mapping</code> (array of any or string or null, default <code>null</code>): Optional override, default None. When empty (None, <code>""</code> or <code>[]</code>) and <code>use_ams</code> is True, the mapping is resolved from the spools the printer last reported loaded: each project filament is matched to an AMS spool by exact type then closest colour (bambu-printer-app's print-dialog scoring; exact pairs are assigned first, then best unused, then reuse). A same-material spool of the WRONG colour is accepted ("Type Match"). A WRONG-MATERIAL spool is ALSO accepted if its colour is close enough ("Color Match Only", no material check at all), so call <code>preview_ams_mapping</code> first and show the user every match label, "Color Match Only" especially. The 3mf carries no usable tray ids: <code>get_project_info</code>'s ams_mapping is a filament-id placeholder, never a slot assignment. If any filament finds no loaded match, or the plate carries no filament metadata, the print is REFUSED with the unmatched filaments and the loaded spools listed. To override, provide a JSON array string or a list of integers indexed by 1-based filament id (index 0 = filament 1), each element an absolute tray_id, -1 for a filament id the plate does not use. When <code>ams_mapping</code> is provided, <code>use_ams</code> is automatically set to True. See Notes for the tray_id encoding.</li>
+<li><code>ams_mapping</code> (array of any or string or null, default <code>null</code>): Optional override, default None. A list naming 254 or 255 (the external holder) or a number that is no tray is refused before anything is sent. When empty (None, <code>""</code> or <code>[]</code>) and <code>use_ams</code> is True, the mapping is resolved from the spools the printer last reported loaded, and on a printer with two nozzles only from an AMS on the nozzle the filament was sliced for: each project filament is matched to an AMS spool by exact type then closest colour (the print app's print-dialog scoring; exact pairs are assigned first, then best unused, then reuse). A same-material spool of the WRONG colour is accepted ("Type Match"). A WRONG-MATERIAL spool is ALSO accepted if its colour is close enough ("Color Match Only", no material check at all), so call <code>preview_ams_mapping</code> first and show the user every match label, "Color Match Only" especially. The 3mf carries no usable tray ids: <code>get_project_info</code>'s ams_mapping is a filament-id placeholder, never a slot assignment. If any filament finds no loaded match, or the plate carries no filament metadata, the print is REFUSED with the unmatched filaments and the loaded spools listed. To override, provide a JSON array string or a list of integers indexed by 1-based filament id (index 0 = filament 1), each element an absolute tray_id, -1 for a filament id the plate does not use. When <code>ams_mapping</code> is provided, <code>use_ams</code> is automatically set to True. See Notes for the tray_id encoding.</li>
 <li><code>timelapse</code> (boolean, default <code>false</code>): Record a timelapse (default False).</li>
-<li><code>bed_leveling</code> (boolean, default <code>true</code>): Run bed leveling before printing (default True).</li>
-<li><code>flow_calibration</code> (boolean, default <code>false</code>): Run flow calibration before printing (default False).</li>
+<li><code>bed_leveling</code> (boolean or string, default <code>true</code>): <code>"off"</code>, <code>"on"</code> or <code>"auto"</code>; True is on and False is off (default True). <code>"auto"</code> runs a quick check and skips the calibration when it is not needed. A2L, P2S, H2S, H2D, H2D Pro, H2C, X2D and H3C have that check; on another model <code>"auto"</code> runs the calibration.</li>
+<li><code>flow_calibration</code> (boolean or string, default <code>false</code>): Flow dynamics calibration, the same choices and models (default False). <code>"auto"</code> skips a filament that was calibrated recently.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
+<li><code>nozzle_offset_calibration</code> (boolean or string, default <code>"auto"</code>): Measure the offset between the two nozzles, the same choices (default <code>"auto"</code>). Only H2D, H2D Pro, H2C, X2D and H3C have it; on another model it is not sent. Pass <code>"off"</code> for a plate that prints with one nozzle, as the slicer does, or to keep the values of a high-precision calibration run from the printer's screen.</li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>{"success": True, ...}</code> means the print command was PUBLISHED; the printer's
@@ -2721,7 +2838,8 @@ live-spool resolution, empty when</code>ams_mapping<code>was provided or</code>u
 False&gt;}</code>. Errors are <code>{"error": str}</code>: the <code>_permission_denied</code> refusal when
 <code>user_permission</code> is False, <code>"Printer '&lt;name&gt;' not connected"</code>, the active-print
 block <code>"Blocked: '&lt;name&gt;' is currently &lt;state&gt;. ..."</code>, or
-<code>"Error starting print: &lt;exception&gt;"</code>. When the live-spool resolution fails, the
+<code>{"error": "Error starting print: &lt;exception&gt;"}</code>, which is also what a calibration value other
+than the choices above returns, with nothing sent. When the live-spool resolution fails, the
 return is the resolution payload of <code>preview_ams_mapping</code> (<code>file_path</code>,
 <code>plate_num</code>, <code>filaments</code>, <code>resolved_ams_mapping</code>, <code>ams_mapping_json</code>,
 <code>matches</code>, <code>unmatched</code>, <code>loaded_spools</code>, <code>external_spools</code>) plus an
@@ -2729,24 +2847,24 @@ return is the resolution payload of <code>preview_ams_mapping</code> (<code>file
 read.</p>
 <p><strong>Notes</strong></p>
 <p>Calls <code>printer.print_3mf_file()</code> with the given parameters.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>tray_id encoding for ``ams_mapping``: ALWAYS derive from live telemetry (the spool&#39;s
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ams_id is the hardware chip_id from ``get_ams_units`` / ``get_spool_info``), NEVER
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>hardcode:
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  4-slot AMS (ams_id 0..127):  tray_id = ams_id * 4 + slot_id   -&gt; 0..103
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  AMS HT / N3S (ams_id &gt;= 128): tray_id = ams_id + slot_id      -&gt; 128..
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>  Unused filament id = -1. External spool: not part of this array, use use_ams=False.
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>NEVER use the 0-based unit_index in place of ams_id, and NEVER apply the 4-slot formula
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>to an AMS HT (ams_id 128 -&gt; 512 is wrong; 128 is right).
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>tray_id encoding for ``ams_mapping``: ALWAYS derive from live telemetry (the spool&#39;s
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>ams_id is the hardware chip_id from ``get_ams_units`` / ``get_spool_info``), NEVER
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>hardcode:
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  4-slot AMS (ams_id 0..127):  tray_id = ams_id * 4 + slot_id   -&gt; 0..103
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  AMS HT / N3S (ams_id &gt;= 128): tray_id = ams_id + slot_id      -&gt; 128..
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  Unused filament id = -1. External spool: not part of this array, use use_ams=False.
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>NEVER use the 0-based unit_index in place of ams_id, and NEVER apply the 4-slot formula
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>to an AMS HT (ams_id 128 -&gt; 512 is wrong; 128 is right).
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Correct workflow when overriding:
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  1. Call ``preview_ams_mapping`` to see what the tool would resolve, then
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>     ``get_spool_info`` for each spool&#39;s ams_id and slot_id.
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  2. Encode each chosen spool with the formula above.
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  3. Build the array indexed by 1-based filament id from ``get_project_info``.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Correct workflow when overriding:
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  1. Call ``preview_ams_mapping`` to see what the tool would resolve, then
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>     ``get_spool_info`` for each spool&#39;s ams_id and slot_id.
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  2. Encode each chosen spool with the formula above.
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  3. Build the array indexed by 1-based filament id from ``get_project_info``.
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Example: if AMS 2 Pro has ams_id=0, slot 1 -&gt; tray_id=1.
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>         if AMS HT has ams_id=128, slot 0 -&gt; tray_id=128.
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>Always call ``get_project_info`` first to see which filaments the .3mf plate uses.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Example: if AMS 2 Pro has ams_id=0, slot 1 -&gt; tray_id=1.
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>         if AMS HT has ams_id=128, slot 0 -&gt; tray_id=128.
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>Always call ``get_project_info`` first to see which filaments the .3mf plate uses.
 </span></code></pre></div>
 <p>CONFIRMATION REQUIRED. DO NOT CALL THIS TOOL until all steps below are done IN A
 SINGLE TURN. This tool starts a physical print that can only be paused or cancelled
@@ -2762,30 +2880,33 @@ visuals to the user, call <code>open_plate_viewer(name, file_path)</code>; do NO
 <code>get_plate_thumbnail</code> or <code>get_plate_topview</code> and embed the data_uri in the
 response. Humans cannot see raw base64 in a terminal or chat context. Also look up
 the stored preference for each sticky field with <code>get_user_pref(name, key)</code>, keys
-<code>bed_leveling</code>, <code>flow_calibration</code> and <code>timelapse</code>. A null value means nothing is
-stored: use the factory default.
-Factory defaults: bed_leveling=True, flow_calibration=False, timelapse=False. Label
+<code>bed_leveling</code>, <code>flow_calibration</code>, <code>nozzle_offset_calibration</code> and
+<code>timelapse</code>. A null value means nothing is stored: use the factory default.
+Factory defaults: bed_leveling=True, flow_calibration=False,
+nozzle_offset_calibration="auto" ("off" for a one-nozzle plate), timelapse=False. Label
 each field "(your preference)" if the stored value differs from the factory default,
 or "(default)" if it matches the factory default.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>STEP 2, present ONE complete summary containing ALL of the following:
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  - Part name(s) and filament(s) from the project metadata
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  - bed_type (from metadata): ask whether it is correct for the plate physically on
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    the bed
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  - ams_mapping, from ``preview_ams_mapping``: each filament to a tray with its match
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    label; call out any &quot;Type Match&quot; (right material, wrong colour); ask whether it is
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    correct
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>  - flow_calibration: show the stored value with its label; ask whether to run flow
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    calibration before printing
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>  - timelapse: show the stored value with its label; ask whether to record a timelapse
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>  - bed_leveling: show the stored value with its label; ask whether to run bed
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    leveling or skip it for speed
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>STEP 2, present ONE complete summary containing ALL of the following:
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  - Part name(s) and filament(s) from the project metadata
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>  - bed_type (from metadata): ask whether it is correct for the plate physically on
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    the bed
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>  - ams_mapping, from ``preview_ams_mapping``: each filament to a tray with its match
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    label; call out any &quot;Type Match&quot; (right material, wrong colour); ask whether it is
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    correct
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>  - flow_calibration: show the stored value with its label; ask whether to run flow
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    calibration before printing
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>  - timelapse: show the stored value with its label; ask whether to record a timelapse
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>  - bed_leveling: show the stored value with its label; ask whether to run bed
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>    leveling, let the printer decide, or skip it for speed
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>  - nozzle_offset_calibration, on a model that has it: show the stored value with its
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>    label; ask whether to run it, let the printer decide, or skip it
 </span></code></pre></div>
 <p>STEP 3, wait for explicit go-ahead AFTER the complete summary. Do NOT call print_file
 after confirming individual parameters across separate turns. Confirming
-flow_calibration, timelapse, or bed_leveling mid-conversation does NOT satisfy this
+a calibration choice or timelapse mid-conversation does NOT satisfy this
 gate. The go-ahead must come in the turn immediately after the full summary is shown
-with all six items visible. After print_file is called successfully, store the values
-used with <code>set_user_pref(name, key, value)</code> for each of the three keys.</p>
+with every item visible. After print_file is called successfully, store the values
+used with <code>set_user_pref(name, key, value)</code> for each of those keys.</p>
 <h2 id="refresh_sdcard">refresh_sdcard</h2>
 <p><strong>Refresh SD Card Listing</strong> · read-only</p>
 <p>Force a fresh SD card listing from the printer.</p>
@@ -2805,7 +2926,7 @@ are <code>{"error": str}</code>: <code>"Printer '&lt;name&gt;' not connected"</c
 <code>"Unknown mode '&lt;mode&gt;'. Must be 'full' or '3mf'."</code>,
 <code>"Failed to retrieve SD card contents"</code> (the printer library reported the listing as
 failed, which it does by returning None and clearing both cached trees, so the cache
-is empty, not merely stale), or <code>"Error refreshing SD card on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+is empty, not merely stale), or <code>{"error": "Error refreshing SD card on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The refresh is synchronous: the updated data is available immediately. It triggers an
 explicit re-read of the SD card contents over FTPS and repopulates the printer library's
@@ -2838,7 +2959,7 @@ file's data.</p>
 <p><code>{"success": True, "src_path": &lt;src_path&gt;, "dest_path": &lt;dest_path&gt;}</code> on success (no
 listing is returned). Errors are <code>{"error": str}</code>: the <code>_permission_denied</code> refusal
 when <code>user_permission</code> is False, <code>"Printer '&lt;name&gt;' not connected"</code>, or
-<code>"Error renaming file on '&lt;name&gt;': &lt;exception&gt;"</code>.</p>
+<code>{"error": "Error renaming file on '&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>This is an FTPS rename operation, not a copy: the file is moved or renamed in place and
 no data is re-uploaded. Each call then performs a FULL live FTPS listing of the card
@@ -2860,7 +2981,7 @@ returns the <code>{"error": ...}</code> refusal naming that consequence.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Configured printer name (see <code>get_configured_printers</code>).</li>
-<li><code>local_path</code> (string, required): Full path of the file on this host to upload. It is not constrained to any directory: any file readable by this host can be copied to the printer's SD card.</li>
+<li><code>local_path</code> (string, required): Full path of the file on the machine running this server. For a file on another machine, do not use this tool: POST the file to <code>/api/upload_file_to_host</code>, then POST <code>/api/upload_file_to_printer</code> with <code>src=&lt;that file name&gt;</code> and <code>dest=&lt;remote path&gt;</code>; <code>local_path</code> needs the full path on this server. It is not constrained to any directory: any file readable by this host can be copied to the printer's SD card.</li>
 <li><code>remote_path</code> (string, required): Full destination path on the printer's SD card.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to execute. Default False.</li>
 </ul>
@@ -2870,12 +2991,12 @@ tree&gt;}</code> on success; <code>contents</code> is the printer library's SD c
 the upload. It is null when that listing failed; the upload itself succeeded either
 way, so the tool still returns success. Errors are <code>{"error": str}</code>: the
 <code>_permission_denied</code> refusal when <code>user_permission</code> is False,
-<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>"Error uploading file: &lt;exception&gt;"</code>.</p>
+<code>"Printer '&lt;name&gt;' not connected"</code>, or <code>{"error": "Error uploading file: &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>If <code>local_path</code> ends in <code>.3mf</code>, the project metadata is parsed and cached after the
 transfer, and the SD card is then re-listed. A failure in either step (for example an
-unsliced .3mf lacking <code>Metadata/slice_info.config</code>) surfaces as <code>"Error uploading
-file: ..."</code> even though the file is ALREADY on the card; check with <code>get_file_info</code>
+unsliced .3mf lacking <code>Metadata/slice_info.config</code>) surfaces as <code>{"error": "Error uploading
+file: ..."}</code> even though the file is ALREADY on the card; check with <code>get_file_info</code>
 before retrying.</p>
 
 

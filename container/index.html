@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1287,6 +1315,34 @@
     <span class="md-ellipsis">
       
         External Chamber Heating
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="External Chamber Heating">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#legacy-thermostat-mode-deprecated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Legacy thermostat mode (deprecated)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#external-exhaust-fan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External Exhaust Fan
       
     </span>
   </a>
@@ -1901,6 +1957,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bambu-mcp/tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2263,33 +2403,59 @@
 <h2 id="video-stream">Video Stream</h2>
 <p>No configuration is needed. The embedded camera server derives <code>BAMBU_SERIAL_NUMBER</code>'s printer model at startup and picks the matching protocol automatically — TCP+TLS on port 6000 for A1/P1/P1S, RTSPS on port 322 for H2D/X1/P2S — then serves MJPEG frames to the frontend either way over <code>/webcam/</code>. The <code>BAMBU_VIDEO_STREAM_TYPE</code> variable from earlier versions of this container has been removed; it is no longer read.</p>
 <h2 id="external-chamber-heating">External Chamber Heating</h2>
-<p>This is an <code>advanced</code> feature of the container that allows you to use a <a href="https://www.amazon.com/Safety-Energy-saving-Portable-Desktop-Electric/dp/B07573FKSG?th=1">heater</a> to control the atmosphere within your printer's enclosure. This is very helpful if you have an A1 in an enclosure and want to use
-exotic filaments such as ABS, ASA, Polycarbonite, and Nylon.</p>
-<p>You connect the heater to a Wi-Fi enabled power plug (tplink / tasmota / esphome / tuya / etc) for power delivery and configure the plug to respond to
-power state commands and power state requests over MQTT.  Some plugs, such as tasmota and esphome flashed one can do this directly while others will
-likely require something like Home Assistant.</p>
-<p>You also need a Wi-Fi enabled temperature sensor that can do similar as the Wi-Fi power plug to publish environmental data, specifically the temperature,
-to an MQTT topic.  The easiest way to do this is to build one <a href="https://github.com/synman/bme280">yourself</a>.  However, I'm sure there are a number of pre-assembled ones you could use too.</p>
-<p>The final step is configuring the <code>bambu-printer-manager</code> container to interact with the temperature sensor and power plug:
-<div class="language-dockerfile highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1"></a><a href="#__codelineno-9-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">INTEGRATED_EXTERNAL_HEATER</span><span class="o">=</span><span class="s2">&quot;TRUE&quot;</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2"></a><a href="#__codelineno-9-2"><span class="linenos" data-linenos=" 2 "></span></a>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3"></a><a href="#__codelineno-9-3"><span class="linenos" data-linenos=" 3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="s2">&quot;MQTT_SERVER_HOST_OR_IP&quot;</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4"></a><a href="#__codelineno-9-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="s2">&quot;1883&quot;</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5"></a><a href="#__codelineno-9-5"><span class="linenos" data-linenos=" 5 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span><span class="s2">&quot;MQTT_USER_NAME&quot;</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6"></a><a href="#__codelineno-9-6"><span class="linenos" data-linenos=" 6 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span><span class="s2">&quot;MQTT_PASSWORD&quot;</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7"></a><a href="#__codelineno-9-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_TARGET_TOPIC</span><span class="o">=</span><span class="s2">&quot;bambu-printer-manager/chamber_target&quot;</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8"></a><a href="#__codelineno-9-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_TEMPERATURE_TOPIC</span><span class="o">=</span><span class="s2">&quot;CHAMBER_TEMPERATURE_TOPIC&quot;</span>
-</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9"></a><a href="#__codelineno-9-9"><span class="linenos" data-linenos=" 9 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_REQUESTED_STATE_TOPIC</span><span class="o">=</span><span class="s2">&quot;HEATER_REQUESTED_STATE_TOPIC&quot;</span>
-</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10"></a><a href="#__codelineno-9-10"><span class="linenos" data-linenos="10 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_CURRENT_STATE_TOPIC</span><span class="o">=</span><span class="s2">&quot;HEATER_CURRENT_STATE_TOPIC&quot;</span>
-</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11"></a><a href="#__codelineno-9-11"><span class="linenos" data-linenos="11 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_STATE_ON_VALUE</span><span class="o">=</span><span class="s2">&quot;on&quot;</span>
-</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12"></a><a href="#__codelineno-9-12"><span class="linenos" data-linenos="12 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_STATE_OFF_VALUE</span><span class="o">=</span><span class="s2">&quot;off&quot;</span>
+<p>This is an <code>advanced</code> feature of the container that allows you to use a <a href="https://www.amazon.com/Safety-Energy-saving-Portable-Desktop-Electric/dp/B07573FKSG?th=1">heater</a> to control the atmosphere within your printer's enclosure. This is very helpful if you have an A1 in an enclosure and want to print exotic filaments such as ABS, ASA, Polycarbonite, and Nylon.</p>
+<p>Home Assistant runs the thermostat: a Generic Thermostat over the heater plug or plugs, using the chamber temperature sensor. The container is a relay. It shows the chamber temperature and target, and it passes a target request on. The two MQTT topics sit under a prefix, and temperatures are in °C:</p>
+<ul>
+<li><code>&lt;prefix&gt;/state</code> is retained and published by Home Assistant as JSON <code>{"temp_c": &lt;float&gt;, "target_c": &lt;int&gt;}</code>. <code>target_c</code> is <code>0</code> while the heater is off.</li>
+<li><code>&lt;prefix&gt;/target/set</code> is published by the container when a target is set, and with <code>0</code> when a job finishes. <code>0</code> means off.</li>
+</ul>
+<p>Home Assistant needs two automations: one that turns <code>&lt;prefix&gt;/target/set</code> into the thermostat's mode and target, and one that publishes <code>&lt;prefix&gt;/state</code> when the thermostat changes. A full reference config is in the bambu-printer-app operators guide, <code>docs/operators-guide.md</code>, section "External chamber heater".</p>
+<p>Configure the <code>bambu-printer-manager</code> container with:
+<div class="language-dockerfile highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1"></a><a href="#__codelineno-9-1"><span class="linenos" data-linenos="1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">INTEGRATED_EXTERNAL_HEATER</span><span class="o">=</span><span class="s2">&quot;TRUE&quot;</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2"></a><a href="#__codelineno-9-2"><span class="linenos" data-linenos="2 "></span></a>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3"></a><a href="#__codelineno-9-3"><span class="linenos" data-linenos="3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MODE</span><span class="o">=</span><span class="s2">&quot;relay&quot;</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4"></a><a href="#__codelineno-9-4"><span class="linenos" data-linenos="4 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_TOPIC_PREFIX</span><span class="o">=</span><span class="s2">&quot;&lt;prefix&gt;&quot;</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5"></a><a href="#__codelineno-9-5"><span class="linenos" data-linenos="5 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="s2">&quot;MQTT_SERVER_HOST_OR_IP&quot;</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6"></a><a href="#__codelineno-9-6"><span class="linenos" data-linenos="6 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="s2">&quot;1883&quot;</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7"></a><a href="#__codelineno-9-7"><span class="linenos" data-linenos="7 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span><span class="s2">&quot;MQTT_USER_NAME&quot;</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8"></a><a href="#__codelineno-9-8"><span class="linenos" data-linenos="8 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span><span class="s2">&quot;MQTT_PASSWORD&quot;</span>
 </span></code></pre></div>
 Once everything is configured properly, you will be able to monitor your chamber's temperature and set a target temperature for it the same
 way you monitor temperature and set target values for the tool (extruder), the bed, and, the part cooling fan.</p>
+<h3 id="legacy-thermostat-mode-deprecated">Legacy thermostat mode (deprecated)</h3>
+<p>The container's own on/off thermostat still works for backwards compatibility when <code>CHAMBER_MODE</code> is <code>legacy</code> or unset. It is deprecated.
+<div class="language-dockerfile highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a><a href="#__codelineno-10-1"><span class="linenos" data-linenos=" 1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">INTEGRATED_EXTERNAL_HEATER</span><span class="o">=</span><span class="s2">&quot;TRUE&quot;</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2"></a><a href="#__codelineno-10-2"><span class="linenos" data-linenos=" 2 "></span></a>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3"></a><a href="#__codelineno-10-3"><span class="linenos" data-linenos=" 3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="s2">&quot;MQTT_SERVER_HOST_OR_IP&quot;</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4"></a><a href="#__codelineno-10-4"><span class="linenos" data-linenos=" 4 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="s2">&quot;1883&quot;</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5"></a><a href="#__codelineno-10-5"><span class="linenos" data-linenos=" 5 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span><span class="s2">&quot;MQTT_USER_NAME&quot;</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6"></a><a href="#__codelineno-10-6"><span class="linenos" data-linenos=" 6 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span><span class="s2">&quot;MQTT_PASSWORD&quot;</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7"></a><a href="#__codelineno-10-7"><span class="linenos" data-linenos=" 7 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_TARGET_TOPIC</span><span class="o">=</span><span class="s2">&quot;bambu-printer-manager/chamber_target&quot;</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8"></a><a href="#__codelineno-10-8"><span class="linenos" data-linenos=" 8 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_TEMPERATURE_TOPIC</span><span class="o">=</span><span class="s2">&quot;CHAMBER_TEMPERATURE_TOPIC&quot;</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9"></a><a href="#__codelineno-10-9"><span class="linenos" data-linenos=" 9 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_REQUESTED_STATE_TOPIC</span><span class="o">=</span><span class="s2">&quot;HEATER_REQUESTED_STATE_TOPIC&quot;</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10"></a><a href="#__codelineno-10-10"><span class="linenos" data-linenos="10 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_CURRENT_STATE_TOPIC</span><span class="o">=</span><span class="s2">&quot;HEATER_CURRENT_STATE_TOPIC&quot;</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11"></a><a href="#__codelineno-10-11"><span class="linenos" data-linenos="11 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_STATE_ON_VALUE</span><span class="o">=</span><span class="s2">&quot;on&quot;</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12"></a><a href="#__codelineno-10-12"><span class="linenos" data-linenos="12 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_STATE_OFF_VALUE</span><span class="o">=</span><span class="s2">&quot;off&quot;</span>
+</span></code></pre></div></p>
 <p float="center">
   <img src="https://github.com/synman/bambu-printer-manager/assets/1299716/56f011c4-2fa5-44de-8f2d-6f1a3abb89a9" />
 </p>
 
+<h2 id="external-exhaust-fan">External Exhaust Fan</h2>
+<p>Use this for an enclosure exhaust fan that Home Assistant switches on or off. It suits a printer with no exhaust fan of its own, such as an A1. The container shows it as an exhaust fan at 0% or 100%, and passes an on or off request on. It works with or without External Chamber Heating.</p>
+<p>The fan uses two MQTT topics under its own prefix:
+- <code>&lt;prefix&gt;/state</code> is retained and published by Home Assistant as JSON, <code>{"exhaust_pct": 0}</code> or <code>{"exhaust_pct": 100}</code>.
+- <code>&lt;prefix&gt;/set</code> is published by the container as <code>100</code> or <code>0</code> when the fan is set.</p>
+<p>Home Assistant needs two automations, one per topic. A full reference config is in the bambu-printer-app operators guide, <code>docs/operators-guide.md</code>, section "External exhaust fan".
+<div class="language-dockerfile highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a><a href="#__codelineno-11-1"><span class="linenos" data-linenos="1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">INTEGRATED_EXTERNAL_EXHAUST_FAN</span><span class="o">=</span><span class="s2">&quot;TRUE&quot;</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2"></a><a href="#__codelineno-11-2"><span class="linenos" data-linenos="2 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">EXHAUST_FAN_TOPIC_PREFIX</span><span class="o">=</span><span class="s2">&quot;&lt;prefix&gt;&quot;</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3"></a><a href="#__codelineno-11-3"><span class="linenos" data-linenos="3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_HOST</span><span class="o">=</span><span class="s2">&quot;MQTT_SERVER_HOST_OR_IP&quot;</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4"></a><a href="#__codelineno-11-4"><span class="linenos" data-linenos="4 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PORT</span><span class="o">=</span><span class="s2">&quot;1883&quot;</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5"></a><a href="#__codelineno-11-5"><span class="linenos" data-linenos="5 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_USER</span><span class="o">=</span><span class="s2">&quot;MQTT_USER_NAME&quot;</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6"></a><a href="#__codelineno-11-6"><span class="linenos" data-linenos="6 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">CHAMBER_MQTT_PASS</span><span class="o">=</span><span class="s2">&quot;MQTT_PASSWORD&quot;</span>
+</span></code></pre></div>
+The four broker variables are the same ones External Chamber Heating uses. Set them once when both are enabled.</p>
+<p>For library users: with <code>BambuConfig(external_exhaust_fan=True)</code>, the state parser leaves <code>climate.exhaust_fan_speed_percent</code> and <code>climate.zone_exhaust_percent</code> as they were. <code>BambuPrinter.set_exhaust_fan_speed(value)</code> sets both, and <code>set_exhaust_fan_speed_target_percent</code> only stores the value and publishes nothing.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <p>If you are geting a <code>port is already in use</code> type error, it is likely because you are trying to run the container using the host's
 network.  It is recommended that you run the <code>bambu-printer-manager</code> container on a bridged network.  Behind the "public" port exposed by
@@ -2297,9 +2463,9 @@ NGINX (<code>8080</code>), it also requires exclusive access to ports <code>5000
 Some hosts, such as Synology DSM, use port <code>5000</code> themselves and this will cause problems.</p>
 <p>Verify your printer's information.  You must know its routable IP Address, access code, and serial #. You can find each of these on
 your printer's display.  These must match your Docker container's applicable environment variable values.
-<div class="language-docker highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a><a href="#__codelineno-10-1"><span class="linenos" data-linenos="1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_HOSTNAME</span><span class="o">=</span><span class="s2">&quot;PRINTER_HOST_OR_IP&quot;</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2"></a><a href="#__codelineno-10-2"><span class="linenos" data-linenos="2 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_ACCESS_CODE</span><span class="o">=</span><span class="s2">&quot;PRINTER_ACCESS_CODE&quot;</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3"></a><a href="#__codelineno-10-3"><span class="linenos" data-linenos="3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_SERIAL_NUMBER</span><span class="o">=</span><span class="s2">&quot;PRINTER_SERIAL_NUMBER&quot;</span>
+<div class="language-docker highlight"><span class="filename">Docker</span><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a><a href="#__codelineno-12-1"><span class="linenos" data-linenos="1 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_HOSTNAME</span><span class="o">=</span><span class="s2">&quot;PRINTER_HOST_OR_IP&quot;</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2"></a><a href="#__codelineno-12-2"><span class="linenos" data-linenos="2 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_ACCESS_CODE</span><span class="o">=</span><span class="s2">&quot;PRINTER_ACCESS_CODE&quot;</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3"></a><a href="#__codelineno-12-3"><span class="linenos" data-linenos="3 "></span></a><span class="k">ENV</span><span class="w"> </span><span class="nv">BAMBU_SERIAL_NUMBER</span><span class="o">=</span><span class="s2">&quot;PRINTER_SERIAL_NUMBER&quot;</span>
 </span></code></pre></div>
 So long as the backend api (api/api.py) is running, there a number of useful http endpoints you can call to assist with troubleshooting.</p>
 <ul>

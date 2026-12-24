@@ -933,6 +933,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../reference/bpm/filetunnel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    filetunnel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -947,7 +975,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -969,14 +997,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_1_9">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_1_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1784,6 +1812,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-photos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../print-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Print Tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1970,8 +2082,7 @@ printer, to request that the printer report the nozzle now installed.</p>
 <p><strong>WRITE GUARD:</strong> publishes a REFRESH_NOZZLE command to the printer's request topic, asking
 the printer to push back its current nozzle state, which updates get_nozzle_info() once
 reported. The tool itself performs no active-print check. With
-user_permission False the tool changes nothing and returns the refusal string "Error:
-user_permission must be True to perform this action." followed by a sentence naming this
+user_permission False the tool changes nothing and returns the refusal <code>{"error": "user_permission must be True to perform this action. ..."}</code>, followed by a sentence naming this
 consequence.</p>
 <p><strong>Sibling disambiguation:</strong> refresh_nozzles asks the printer to push back its current nozzle
 state; get_nozzle_info only reads the state already held by the MCP server.
@@ -1983,10 +2094,10 @@ guarded and re-request the printer's full state rather than nozzle state specifi
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to send the refresh command. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A plain string, never a dict. Success: "Nozzle refresh command sent to '&lt;name&gt;'."
-Errors, all strings: the "Error: user_permission must be True ..." refusal; "Error:
-Printer '&lt;name&gt;' not connected."; "Error refreshing nozzles on '&lt;name&gt;':
-&lt;exception&gt;".</p>
+<p>Success is a plain string: "Nozzle refresh command sent to '&lt;name&gt;'."
+Errors are <code>{"error": str}</code>: the <code>{"error": "user_permission must be True ..."}</code> refusal;
+<code>{"error": "Printer '&lt;name&gt;' not connected."}</code>; <code>{"error": "Error refreshing nozzles on
+'&lt;name&gt;': &lt;exception&gt;"}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>Whether the firmware re-detects nozzle hardware is not established by this code. The
 command is published without checking the MQTT session state, but a paused session
@@ -2004,7 +2115,7 @@ extruder differs from the cached active tool, first switches the active extruder
 set_active_tool(), so the active extruder may change as a side effect. Blocked during
 active prints (gcode_state RUNNING or PREPARE) because a tool swap mid-print is
 catastrophic on H2D. With user_permission False the tool changes nothing and returns the
-refusal string "Error: user_permission must be True to perform this action." followed by
+refusal <code>{"error": "user_permission must be True to perform this action. ..."}</code>, followed by
 a sentence naming this consequence.</p>
 <p><strong>Sibling disambiguation:</strong> set_nozzle_config records which nozzle hardware is installed;
 set_nozzle_temp sets a nozzle temperature target and does not describe the hardware.
@@ -2013,24 +2124,24 @@ current configuration use get_nozzle_info.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><code>name</code> (string, required): Printer name as returned by get_configured_printers.</li>
-<li><code>diameter</code> (number, required): Nozzle diameter in mm. Pass one of 0.2, 0.4, 0.6, 0.8. Not fully enforced: 0 is accepted (NozzleDiameter.UNKNOWN) and sent to the printer, and a value that cannot be converted to a float (such as None) skips the "Invalid diameter" string and returns the generic "Error setting nozzle config" string.</li>
-<li><code>nozzle_type</code> (string, required): Nozzle material, case-insensitive. One of 'stainless_steel', 'hardened_steel', 'tungsten_carbide', 'brass', 'e3d'. 'brass' and 'e3d' work only on single-extruder printers. On a dual-extruder printer they have no encoded nozzle identifier, so the call returns "Error setting nozzle config on '&lt;name&gt;': Unsupported nozzle_type for encoded ID: NozzleType.BRASS" (or E3D) AFTER set_active_tool() has already switched the active extruder.</li>
+<li><code>diameter</code> (number, required): Nozzle diameter in mm. Pass one of 0.2, 0.4, 0.6, 0.8. Not fully enforced: 0 is accepted (NozzleDiameter.UNKNOWN) and sent to the printer, and a value that cannot be converted to a float (such as None) skips the "Invalid diameter" error and returns the generic <code>{"error": "Error setting nozzle config ..."}</code>.</li>
+<li><code>nozzle_type</code> (string, required): Nozzle material, case-insensitive. One of 'stainless_steel', 'hardened_steel', 'tungsten_carbide', 'brass', 'e3d'. 'brass' and 'e3d' work only on single-extruder printers. On a dual-extruder printer they have no encoded nozzle identifier, so the call returns <code>{"error": "Error setting nozzle config on '&lt;name&gt;': Unsupported nozzle_type for encoded ID: NozzleType.BRASS"}</code> (or E3D) AFTER set_active_tool() has already switched the active extruder.</li>
 <li><code>flow_type</code> (string, default <code>"standard"</code>): Nozzle flow type, case-insensitive. Must be one of 'standard', 'high_flow', 'tpu_high_flow'. Default 'standard'. On dual-extruder printers this IS sent to the printer: it is encoded into the SET_NOZZLE command's nozzle-identifier SKU alongside nozzle_type. On single-extruder printers the underlying SET_ACCESSORIES command carries no flow field, so flow_type has no effect there.</li>
 <li><code>extruder</code> (integer, default <code>0</code>): Extruder to configure on H2D: 0 = right nozzle, 1 = left nozzle, -1 = apply to all nozzles (extruder 0 then extruder 1). Default 0. Not range-checked: any other integer is forwarded to set_active_tool() and to the nozzle command.</li>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to perform the change. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A plain string, never a dict. Success: "Nozzle config set to &lt;diameter&gt;mm
+<p>Success is a plain string: "Nozzle config set to &lt;diameter&gt;mm
 &lt;nozzle_type&gt; on &lt;extruder N | all extruders&gt; of '&lt;name&gt;'." This means the MQTT
 command(s) were published; the printer's acceptance is not awaited, so verify with
 get_nozzle_info after the next telemetry update. On dual-extruder printers the
-SET_NOZZLE command also carries a fixed wear of 0. Errors, all strings:
-the "Error: user_permission must be True ..." refusal; "Error: Printer '&lt;name&gt;' not
-connected."; the active-print block message ("Blocked: '&lt;name&gt;' is currently
-&lt;state&gt;. ..."); "Error: Invalid diameter &lt;diameter&gt;. Valid values: [...]";
-"Error: Unknown nozzle_type '&lt;nozzle_type&gt;'. Valid: [...]"; "Error: Unknown
-flow_type '&lt;flow_type&gt;'. Valid: [...]"; "Error setting nozzle config on '&lt;name&gt;':
-&lt;exception&gt;".</p>
+SET_NOZZLE command also carries a fixed wear of 0. Errors are <code>{"error": str}</code>:
+the <code>{"error": "user_permission must be True ..."}</code> refusal; <code>{"error": "Printer '&lt;name&gt;'
+not connected."}</code>; <code>{"error": "Invalid diameter &lt;diameter&gt;. Valid values: [...]"}</code>;
+<code>{"error": "Unknown nozzle_type '&lt;nozzle_type&gt;'. Valid: [...]"}</code>; <code>{"error": "Unknown
+flow_type '&lt;flow_type&gt;'. Valid: [...]"}</code>; <code>{"error": "Error setting nozzle config on
+'&lt;name&gt;': &lt;exception&gt;"}</code>. The active-print block: <code>{"error": "Blocked: '&lt;name&gt;' is currently
+&lt;state&gt;. ..."}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The switch decision compares extruder with the active tool read ONCE before the
 call. On a single-extruder printer the active tool reads -1, so a select_extruder
@@ -2050,8 +2161,7 @@ extruder. Blocked during active prints (gcode_state RUNNING or PREPARE): on H2D,
 swapping the active extruder mid-print crashes the inactive nozzle into the active
 print, and firmware provides NO protection against this because low-level command
 injection bypasses all print-job safety checks. With user_permission False the tool
-changes nothing and returns the refusal string "Error: user_permission must be True to
-perform this action." followed by a sentence naming this consequence.</p>
+changes nothing and returns the refusal <code>{"error": "user_permission must be True to perform this action. ..."}</code>, followed by a sentence naming this consequence.</p>
 <p><strong>Sibling disambiguation:</strong> swap_tool only selects the active extruder. set_nozzle_config
 describes the installed nozzle hardware (and switches the active extruder itself only as
 a side effect of that); set_nozzle_temp sets a nozzle temperature target.</p>
@@ -2062,11 +2172,11 @@ a side effect of that); set_nozzle_temp sets a nozzle temperature target.</p>
 <li><code>user_permission</code> (boolean, default <code>false</code>): Must be True to perform the swap. Default False.</li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A plain string, never a dict. Success: "Tool selection command sent: extruder &lt;N&gt; now
-active on '&lt;name&gt;'." Errors, all strings: the "Error: user_permission must be True
-..." refusal; "Error: Printer '&lt;name&gt;' not connected."; the active-print block
-message ("Blocked: '&lt;name&gt;' is currently &lt;state&gt;. ..."); "Error swapping tool on
-'&lt;name&gt;': &lt;exception&gt;".</p>
+<p>Success is a plain string: "Tool selection command sent: extruder &lt;N&gt; now
+active on '&lt;name&gt;'." Errors are <code>{"error": str}</code>: the <code>{"error": "user_permission must be True
+..."}</code> refusal; <code>{"error": "Printer '&lt;name&gt;' not connected."}</code>; <code>{"error": "Error swapping
+tool on '&lt;name&gt;': &lt;exception&gt;"}</code>. The active-print block:
+<code>{"error": "Blocked: '&lt;name&gt;' is currently &lt;state&gt;. ..."}</code>.</p>
 <p><strong>Notes</strong></p>
 <p>The command is published whatever the printer type: there is no dual-extruder check,
 so a single-extruder printer still receives it and the tool still returns the success
