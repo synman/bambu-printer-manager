@@ -54,7 +54,7 @@ success; ``contents`` is the printer library's SD card listing taken after the
 creation. It is null when that listing failed; the folder itself was created either
 way, so the tool still returns success. Errors are ``{"error": str}``:
 the ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Printer '<name>' not connected"``, or ``"Error creating folder: <exception>"``.
+``"Printer '<name>' not connected"``, or ``{"error": "Error creating folder: <exception>"}``.
 
 ## delete_file
 
@@ -87,7 +87,7 @@ success; ``contents`` is the printer library's cached SD card tree with the dele
 entry removed (null if the cache is empty: never populated, or cleared by a listing the
 library reported as failed). Errors are ``{"error": str}``:
 the ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Printer '<name>' not connected"``, or ``"Error deleting file: <exception>"``.
+``"Printer '<name>' not connected"``, or ``{"error": "Error deleting file: <exception>"}``.
 
 ## download_file
 
@@ -115,7 +115,7 @@ transfer any file.
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
 - `remote_path` (string, required): Full path of the file on the printer's SD card.
-- `local_path` (string, required): Destination path on this host.
+- `local_path` (string, required): Destination path on the machine running this server.
 - `user_permission` (boolean, default `false`): Must be True to execute. Default False.
 
 **Returns**
@@ -123,7 +123,7 @@ transfer any file.
 ``{"success": True, "remote_path": <remote_path>, "local_path": <local_path>}`` on
 success. Errors are ``{"error": str}``: the ``_permission_denied`` refusal when
 ``user_permission`` is False, ``"Printer '<name>' not connected"``, or
-``"Error downloading file: <exception>"``.
+``{"error": "Error downloading file: <exception>"}``.
 
 ## get_3mf_entry_by_id
 
@@ -150,7 +150,7 @@ exact-path lookup over the full tree rather than the .3mf-only tree.
 ``name``, ``size`` (bytes), ``timestamp`` (epoch) and ``children`` (directories
 only). Errors are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Failed to retrieve SD card contents"``, ``"Not found: <target_id>"`` when no entry
-matches, or ``"Error searching SD card: <exception>"``.
+matches, or ``{"error": "Error searching SD card: <exception>"}``.
 
 **Notes**
 
@@ -182,7 +182,7 @@ the whole tree of every file, not just .3mf files.
 ``name``, ``size`` (bytes), ``timestamp`` (epoch) and ``children`` (directories
 only). Errors are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Failed to retrieve SD card contents"``, ``"Not found: <target_name>"`` when no
-entry matches, or ``"Error searching SD card: <exception>"``.
+entry matches, or ``{"error": "Error searching SD card: <exception>"}``.
 
 **Notes**
 
@@ -258,8 +258,8 @@ In practice ``{"error": "no_active_job", "gcode_state": "", "note": "No print is
 currently running or paused."}`` on every call, even mid-print: the tool reads
 ``gcode_state`` from the job record, which has no such field, so the state is always
 empty and the no-job branch is always taken. The other errors are ``{"error": str}``:
-``"Printer '<name>' not connected"`` and ``"Error retrieving current job project info
-for '<name>': <exception>"``. The intended (currently unreachable) success value is the
+``"Printer '<name>' not connected"`` and ``{"error": "Error retrieving current job project info
+for '<name>': <exception>"}``. The intended (currently unreachable) success value is the
 ``get_project_info`` result for the active job's file and plate plus a ``"gcode_state"``
 key.
 
@@ -272,8 +272,8 @@ its ``project_info`` rather than from ``gcode_file`` (which is the printer-inter
 means unknown. When ``include_images=True`` the intended response carries raw base64
 data URIs which may exceed the CLI inline display limit. The HTTP route
 ``GET http://localhost:{api_port}/api/get_current_3mf_props?printer={name}`` returns the
-active job's cached project info. Call ``kb_get('bambu-http-files')`` for full route
-docs. Pre-authorized, no human permission needed.
+active job's cached project info. The full route list is at ``/api/docs`` on the same
+port. Pre-authorized, no human permission needed.
 
 ## get_file_info
 
@@ -300,7 +300,7 @@ same exact-path lookup but only over the .3mf-only tree.
 also carries ``children``. Errors are ``{"error": str}``:
 ``"Printer '<name>' not connected"``, ``"Failed to retrieve SD card contents"``
 (the library reported the listing as failed, see Notes), ``"File not found:
-<file_path>"``, or ``"Error getting file info: <exception>"``.
+<file_path>"``, or ``{"error": "Error getting file info: <exception>"}``.
 
 **Notes**
 
@@ -344,13 +344,13 @@ src>, "plate_num": <the plate_num you PASSED, not necessarily the plate rendered
 are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Could not retrieve project info for '<file_path>'"``,
 ``"No thumbnail image available for plate <plate_num>"``, or
-``"Error retrieving plate image: <exception>"``.
+``{"error": "Error retrieving plate image: <exception>"}``.
 
 **Notes**
 
 The result is a raw base64 data URI, which may exceed the CLI inline display limit.
-If output is truncated, call ``kb_get('bambu-http-files')`` for the equivalent HTTP
-endpoints, then use bash/curl to retrieve the data directly; this is pre-authorized
+If output is truncated, find the equivalent HTTP endpoints at ``/api/docs``
+on the API port, then use bash/curl to retrieve the data directly; this is pre-authorized
 and requires no human permission. The .3mf may be downloaded over FTPS and its
 metadata cache written as a side effect.
 
@@ -390,13 +390,13 @@ src>, "plate_num": <the plate_num you PASSED, not necessarily the plate rendered
 are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Could not retrieve project info for '<file_path>'"``,
 ``"No topimg image available for plate <plate_num>"``, or
-``"Error retrieving plate image: <exception>"``.
+``{"error": "Error retrieving plate image: <exception>"}``.
 
 **Notes**
 
 The result is a raw base64 data URI, which may exceed the CLI inline display limit.
-If output is truncated, call ``kb_get('bambu-http-files')`` for the equivalent HTTP
-endpoints, then use bash/curl to retrieve the data directly; this is pre-authorized
+If output is truncated, find the equivalent HTTP endpoints at ``/api/docs``
+on the API port, then use bash/curl to retrieve the data directly; this is pre-authorized
 and requires no human permission. The .3mf may be downloaded over FTPS and its
 metadata cache written as a side effect.
 
@@ -427,7 +427,7 @@ The serialized project info for the plate: ``id``, ``name``, ``size``, ``timesta
 ``md5``, ``plate_num``, ``plates`` and ``metadata`` (see Notes for the key fields).
 Errors are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Could not retrieve project info for '<file_path>'"``, or
-``"Error getting project info: <exception>"``.
+``{"error": "Error getting project info: <exception>"}``.
 
 **Notes**
 
@@ -493,8 +493,8 @@ Coordinate system for bbox fields:
 - To map to image pixel coords (origin top-left): flip Y, pixel_y = img_height -
   (y_mm / bed_h \* img_height).
 - Apply uniform scale: scale = min(img_w / bed_w, img_h / bed_h); add centring offsets.
-- Bed dimensions by model (mm, W x H): H2D/H2S=350x320,
-  X1C/X1/X1E/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.
+- Bed dimensions by model (mm, W x H): H2D/H2D_PRO/H2S=350x320,
+  H2C/H3C/A2L=330x320, X1C/X1/X1E/X2D/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.
 - Use ``printer.config.printer_model.value`` to get the model string for dimension lookup.
 
 Cross-tool link: ``bbox_objects[].id`` values are the identify_id integers required by
@@ -504,7 +504,7 @@ Cross-tool link: ``bbox_objects[].id`` values are the identify_id integers requi
 When ``include_images=True`` the response carries raw base64 data URIs which may
 exceed the CLI inline display limit. If output is truncated, use the HTTP fallback:
 ``GET http://localhost:{api_port}/api/get_3mf_props_for_file?printer={name}&file={file_path}&plate={plate_num}``.
-Call ``kb_get('bambu-http-files')`` for full route docs. Pre-authorized, no human
+The full route list is at ``/api/docs`` on the same port. Pre-authorized, no human
 permission needed.
 
 ## list_sdcard_files
@@ -538,7 +538,7 @@ almost every real listing) comes back instead as the gzip envelope
 "compressed_size_bytes", "data"}``. Errors are ``{"error": str}``:
 ``"Printer '<name>' not connected"``, ``"Failed to retrieve SD card contents"``,
 ``{"error": "Path not found: <path>", "path": <path>}``, or
-``"Error listing SD card: <exception>"``.
+``{"error": "Error listing SD card: <exception>"}``.
 
 **Notes**
 
@@ -577,14 +577,16 @@ annotation or opening anything.
 
 ``{"success": True, "path": <PNG path under /tmp>, "plate": <the plate_num you
 PASSED, not necessarily the plate rendered>, "objects": <bounding-box object count>,
-"unique_parts": <distinct part name count>, "bed_mm": "<W>x<H>"}`` on success.
+"unique_parts": <distinct part name count>, "bed_mm": "<W>x<H>", "url": <link to the
+image, or null>}`` on success. Give the human ``url`` when the server runs on another
+machine: it opens nothing there.
 ``objects`` and ``unique_parts`` COUNT wipe-tower entries, and the wipe tower is drawn
 on the image and listed in the legend; unlike ``open_plate_viewer`` this tool applies
 no wipe_tower filter, so subtract entries whose name contains ``wipe_tower`` when
 reporting a part count. Errors are ``{"error": str}``: ``"Printer '<name>' not
 connected"``, ``"Could not retrieve project info for plate <plate_num>"``,
 ``"No top-down image available for this plate"``, ``"No bounding-box objects found for
-this plate"``, or ``"Error building plate layout: <exception>"``.
+this plate"``, or ``{"error": "Error building plate layout: <exception>"}``.
 
 **Notes**
 
@@ -592,8 +594,10 @@ The PNG is saved to ``/tmp/plate_layout_<name>_p<plate_num>.png`` (overwriting a
 earlier one) and opened in the default viewer. Reading the project info may download
 the .3mf over FTPS and write the local metadata cache.
 
-Bed dimensions are selected by printer model (mm, W x H): H2D/H2S=350x320,
-X1C/X1/X1E/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.
+```{ .text linenums="0" title="" }
+Bed dimensions are selected by printer model (mm, W x H): H2D/H2D_PRO/H2S=350x320,
+  H2C/H3C/A2L=330x320, X1C/X1/X1E/X2D/P1S/P1P/P2S/A1=256x256, A1_MINI=180x180.
+```
 
 Coordinate mapping applied internally:
 
@@ -631,9 +635,10 @@ agent rather than opening anything for the human.
 **Returns**
 
 ``{"success": True, "path": <path of the HTML file written under /tmp>, "plates":
-<number of plates shown>}`` on success. Errors are ``{"error": str}``:
+<number of plates shown>, "url": <link to the page, or null>}`` on success. Give the
+human ``url`` when the server runs on another machine: it opens nothing there. Errors are ``{"error": str}``:
 ``"Printer '<name>' not connected"``, ``"Could not retrieve project info for '<file_path>'"``, or
-``"Error building plate viewer: <exception>"``.
+``{"error": "Error building plate viewer: <exception>"}``.
 
 **Notes**
 
@@ -656,7 +661,7 @@ from the spools the printer last reported loaded.
 
 **WHEN to use:** STEP 1 of the ``print_file`` confirmation gate. Call it, then show the
 result in the summary: each filament to its tray_id with the spool it matched, its colour
-distance, and a BPA match label (Excellent Match / Good Match / Type Match / Color Match
+distance, and a the print app match label (Excellent Match / Good Match / Type Match / Color Match
 Only / Poor Match).
 
 **Sibling disambiguation:** ``preview_ams_mapping`` is read-only and never prints;
@@ -723,14 +728,15 @@ plates to the human.
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
 - `file_path` (string, required): Full SD card path of the .3mf file to print.
-- `plate_num` (integer, default `1`): Plate to print (default 1).
+- `plate_num` (integer, default `1`): Plate to print (default 1). Check that the plate exists first (``plates`` from ``get_project_info``): for a plate that does not exist the mapping preview reads another plate, while the command still sends the number given.
 - `bed_type` (string, default `"auto"`): One of ``auto``, ``cool_plate``, ``eng_plate``, ``hot_plate``, ``textured_plate`` (case-insensitive); any other value silently falls back to ``auto``. ``cool_plate`` = smooth cold plate (PLA, TPU at low temp); ``eng_plate`` = smooth engineering plate (PETG, PA, ABS); ``hot_plate`` = smooth high-temp plate (ASA, PC); ``textured_plate`` = textured PEI surface (good general-purpose adhesion); ``auto`` = let the printer decide based on the sliced settings in the file. Default ``"auto"``.
 - `use_ams` (boolean, default `true`): True (default) loads filament from AMS slots, with the mapping resolved as described under ``ams_mapping``. False prints using only the external spool holder (single-colour prints without AMS): leave ``ams_mapping`` empty, and bpm derives the holder for each filament from the plate's own extruder assignment (right holder for a filament sliced for the right extruder, left holder for the left) and refuses the print with an error when the plate has no extruder map. The holder cannot be chosen.
-- `ams_mapping` (array of any or string or null, default `null`): Optional override, default None. When empty (None, ``""`` or ``[]``) and ``use_ams`` is True, the mapping is resolved from the spools the printer last reported loaded: each project filament is matched to an AMS spool by exact type then closest colour (bambu-printer-app's print-dialog scoring; exact pairs are assigned first, then best unused, then reuse). A same-material spool of the WRONG colour is accepted ("Type Match"). A WRONG-MATERIAL spool is ALSO accepted if its colour is close enough ("Color Match Only", no material check at all), so call ``preview_ams_mapping`` first and show the user every match label, "Color Match Only" especially. The 3mf carries no usable tray ids: ``get_project_info``'s ams_mapping is a filament-id placeholder, never a slot assignment. If any filament finds no loaded match, or the plate carries no filament metadata, the print is REFUSED with the unmatched filaments and the loaded spools listed. To override, provide a JSON array string or a list of integers indexed by 1-based filament id (index 0 = filament 1), each element an absolute tray_id, -1 for a filament id the plate does not use. When ``ams_mapping`` is provided, ``use_ams`` is automatically set to True. See Notes for the tray_id encoding.
+- `ams_mapping` (array of any or string or null, default `null`): Optional override, default None. A list naming 254 or 255 (the external holder) or a number that is no tray is refused before anything is sent. When empty (None, ``""`` or ``[]``) and ``use_ams`` is True, the mapping is resolved from the spools the printer last reported loaded, and on a printer with two nozzles only from an AMS on the nozzle the filament was sliced for: each project filament is matched to an AMS spool by exact type then closest colour (the print app's print-dialog scoring; exact pairs are assigned first, then best unused, then reuse). A same-material spool of the WRONG colour is accepted ("Type Match"). A WRONG-MATERIAL spool is ALSO accepted if its colour is close enough ("Color Match Only", no material check at all), so call ``preview_ams_mapping`` first and show the user every match label, "Color Match Only" especially. The 3mf carries no usable tray ids: ``get_project_info``'s ams_mapping is a filament-id placeholder, never a slot assignment. If any filament finds no loaded match, or the plate carries no filament metadata, the print is REFUSED with the unmatched filaments and the loaded spools listed. To override, provide a JSON array string or a list of integers indexed by 1-based filament id (index 0 = filament 1), each element an absolute tray_id, -1 for a filament id the plate does not use. When ``ams_mapping`` is provided, ``use_ams`` is automatically set to True. See Notes for the tray_id encoding.
 - `timelapse` (boolean, default `false`): Record a timelapse (default False).
-- `bed_leveling` (boolean, default `true`): Run bed leveling before printing (default True).
-- `flow_calibration` (boolean, default `false`): Run flow calibration before printing (default False).
+- `bed_leveling` (boolean or string, default `true`): ``"off"``, ``"on"`` or ``"auto"``; True is on and False is off (default True). ``"auto"`` runs a quick check and skips the calibration when it is not needed. A2L, P2S, H2S, H2D, H2D Pro, H2C, X2D and H3C have that check; on another model ``"auto"`` runs the calibration.
+- `flow_calibration` (boolean or string, default `false`): Flow dynamics calibration, the same choices and models (default False). ``"auto"`` skips a filament that was calibrated recently.
 - `user_permission` (boolean, default `false`): Must be True to execute. Default False.
+- `nozzle_offset_calibration` (boolean or string, default `"auto"`): Measure the offset between the two nozzles, the same choices (default ``"auto"``). Only H2D, H2D Pro, H2C, X2D and H3C have it; on another model it is not sent. Pass ``"off"`` for a plate that prints with one nozzle, as the slicer does, or to keep the values of a high-precision calibration run from the printer's screen.
 
 **Returns**
 
@@ -744,7 +750,8 @@ live-spool resolution, empty when ``ams_mapping`` was provided or ``use_ams`` is
 False>}``. Errors are ``{"error": str}``: the ``_permission_denied`` refusal when
 ``user_permission`` is False, ``"Printer '<name>' not connected"``, the active-print
 block ``"Blocked: '<name>' is currently <state>. ..."``, or
-``"Error starting print: <exception>"``. When the live-spool resolution fails, the
+``{"error": "Error starting print: <exception>"}``, which is also what a calibration value other
+than the choices above returns, with nothing sent. When the live-spool resolution fails, the
 return is the resolution payload of ``preview_ams_mapping`` (``file_path``,
 ``plate_num``, ``filaments``, ``resolved_ams_mapping``, ``ams_mapping_json``,
 ``matches``, ``unmatched``, ``loaded_spools``, ``external_spools``) plus an
@@ -796,9 +803,10 @@ visuals to the user, call ``open_plate_viewer(name, file_path)``; do NOT call
 ``get_plate_thumbnail`` or ``get_plate_topview`` and embed the data_uri in the
 response. Humans cannot see raw base64 in a terminal or chat context. Also look up
 the stored preference for each sticky field with ``get_user_pref(name, key)``, keys
-``bed_leveling``, ``flow_calibration`` and ``timelapse``. A null value means nothing is
-stored: use the factory default.
-Factory defaults: bed_leveling=True, flow_calibration=False, timelapse=False. Label
+``bed_leveling``, ``flow_calibration``, ``nozzle_offset_calibration`` and
+``timelapse``. A null value means nothing is stored: use the factory default.
+Factory defaults: bed_leveling=True, flow_calibration=False,
+nozzle_offset_calibration="auto" ("off" for a one-nozzle plate), timelapse=False. Label
 each field "(your preference)" if the stored value differs from the factory default,
 or "(default)" if it matches the factory default.
 
@@ -814,15 +822,17 @@ STEP 2, present ONE complete summary containing ALL of the following:
     calibration before printing
   - timelapse: show the stored value with its label; ask whether to record a timelapse
   - bed_leveling: show the stored value with its label; ask whether to run bed
-    leveling or skip it for speed
+    leveling, let the printer decide, or skip it for speed
+  - nozzle_offset_calibration, on a model that has it: show the stored value with its
+    label; ask whether to run it, let the printer decide, or skip it
 ```
 
 STEP 3, wait for explicit go-ahead AFTER the complete summary. Do NOT call print_file
 after confirming individual parameters across separate turns. Confirming
-flow_calibration, timelapse, or bed_leveling mid-conversation does NOT satisfy this
+a calibration choice or timelapse mid-conversation does NOT satisfy this
 gate. The go-ahead must come in the turn immediately after the full summary is shown
-with all six items visible. After print_file is called successfully, store the values
-used with ``set_user_pref(name, key, value)`` for each of the three keys.
+with every item visible. After print_file is called successfully, store the values
+used with ``set_user_pref(name, key, value)`` for each of those keys.
 
 ## refresh_sdcard
 
@@ -849,7 +859,7 @@ are ``{"error": str}``: ``"Printer '<name>' not connected"``,
 ``"Unknown mode '<mode>'. Must be 'full' or '3mf'."``,
 ``"Failed to retrieve SD card contents"`` (the printer library reported the listing as
 failed, which it does by returning None and clearing both cached trees, so the cache
-is empty, not merely stale), or ``"Error refreshing SD card on '<name>': <exception>"``.
+is empty, not merely stale), or ``{"error": "Error refreshing SD card on '<name>': <exception>"}``.
 
 **Notes**
 
@@ -892,7 +902,7 @@ file's data.
 ``{"success": True, "src_path": <src_path>, "dest_path": <dest_path>}`` on success (no
 listing is returned). Errors are ``{"error": str}``: the ``_permission_denied`` refusal
 when ``user_permission`` is False, ``"Printer '<name>' not connected"``, or
-``"Error renaming file on '<name>': <exception>"``.
+``{"error": "Error renaming file on '<name>': <exception>"}``.
 
 **Notes**
 
@@ -923,7 +933,7 @@ returns the ``{"error": ...}`` refusal naming that consequence.
 **Parameters**
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
-- `local_path` (string, required): Full path of the file on this host to upload. It is not constrained to any directory: any file readable by this host can be copied to the printer's SD card.
+- `local_path` (string, required): Full path of the file on the machine running this server. For a file on another machine, do not use this tool: POST the file to ``/api/upload_file_to_host``, then POST ``/api/upload_file_to_printer`` with ``src=<that file name>`` and ``dest=<remote path>``; ``local_path`` needs the full path on this server. It is not constrained to any directory: any file readable by this host can be copied to the printer's SD card.
 - `remote_path` (string, required): Full destination path on the printer's SD card.
 - `user_permission` (boolean, default `false`): Must be True to execute. Default False.
 
@@ -934,12 +944,12 @@ tree>}`` on success; ``contents`` is the printer library's SD card listing taken
 the upload. It is null when that listing failed; the upload itself succeeded either
 way, so the tool still returns success. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Printer '<name>' not connected"``, or ``"Error uploading file: <exception>"``.
+``"Printer '<name>' not connected"``, or ``{"error": "Error uploading file: <exception>"}``.
 
 **Notes**
 
 If ``local_path`` ends in ``.3mf``, the project metadata is parsed and cached after the
 transfer, and the SD card is then re-listed. A failure in either step (for example an
-unsliced .3mf lacking ``Metadata/slice_info.config``) surfaces as ``"Error uploading
-file: ..."`` even though the file is ALREADY on the card; check with ``get_file_info``
+unsliced .3mf lacking ``Metadata/slice_info.config``) surfaces as ``{"error": "Error uploading
+file: ..."}`` even though the file is ALREADY on the card; check with ``get_file_info``
 before retrying.

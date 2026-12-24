@@ -198,7 +198,7 @@ instead of the raw image. ``get_stream_url`` only reports stream URL information
 **Parameters**
 
 - `name` (string, required): Printer name (see ``get_configured_printers``).
-- `resolution` (string, default `"native"`): Output image dimensions, resized before JPEG encoding. One of "native" (original camera resolution, varies by model, may be 1920x1080 or larger; default), "1080p" (1920x1080), "720p" (1280x720), "480p" (854x480), "360p" (640x360), "180p" (320x180). Any other value is rejected with ``invalid_resolution`` (see Returns).
+- `resolution` (string, default `"native"`): Output image dimensions, resized before JPEG encoding. One of "native" (original camera resolution, varies by model, may be 1920x1080 or larger; default), "1080p" (1920x1080), "720p" (1280x720), "480p" (854x480), "360p" (640x360), "180p" (320x180). Every one but "native" is a box: the frame is shrunk to fit inside it, keeps its shape and is never enlarged. A 1680x1080 frame at "720p" comes back 1120x720. Any other value is rejected with ``invalid_resolution`` (see Returns).
 - `quality` (integer, default `85`): JPEG compression, an integer from 1 to 100 (higher = less compression, larger file). Default 85. Typical useful range: 55-95. Any other value (out of range, not an integer, a bool) is rejected with ``invalid_quality`` (see Returns).
 - `include_status` (boolean, default `false`): When True, the HTTP response also carries a "status" key with live print telemetry. Default False.
 

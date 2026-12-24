@@ -52,5 +52,5 @@ and retry if an empty result is unexpected. access_code is NOT discoverable via 
 must be obtained from the printer's own LAN settings (Network > LAN > Access Code). After
 discovery, use ``add_printer(name, ip, serial, access_code, user_permission=True)`` once
 the operator has approved it; without ``user_permission`` the call changes nothing and
-returns a refusal string. The ``note`` string in the result still shows the four-argument
+returns ``{"error": str}``. The ``note`` string in the result still shows the four-argument
 form without ``user_permission``.

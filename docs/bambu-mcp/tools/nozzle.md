@@ -84,8 +84,7 @@ printer, to request that the printer report the nozzle now installed.
 **WRITE GUARD:** publishes a REFRESH_NOZZLE command to the printer's request topic, asking
 the printer to push back its current nozzle state, which updates get_nozzle_info() once
 reported. The tool itself performs no active-print check. With
-user_permission False the tool changes nothing and returns the refusal string "Error:
-user_permission must be True to perform this action." followed by a sentence naming this
+user_permission False the tool changes nothing and returns the refusal ``{"error": "user_permission must be True to perform this action. ..."}``, followed by a sentence naming this
 consequence.
 
 **Sibling disambiguation:** refresh_nozzles asks the printer to push back its current nozzle
@@ -100,10 +99,10 @@ guarded and re-request the printer's full state rather than nozzle state specifi
 
 **Returns**
 
-A plain string, never a dict. Success: "Nozzle refresh command sent to '&lt;name>'."
-Errors, all strings: the "Error: user_permission must be True ..." refusal; "Error:
-Printer '&lt;name>' not connected."; "Error refreshing nozzles on '&lt;name>':
-&lt;exception>".
+Success is a plain string: "Nozzle refresh command sent to '&lt;name>'."
+Errors are ``{"error": str}``: the ``{"error": "user_permission must be True ..."}`` refusal;
+``{"error": "Printer '<name>' not connected."}``; ``{"error": "Error refreshing nozzles on
+'<name>': <exception>"}``.
 
 **Notes**
 
@@ -128,7 +127,7 @@ extruder differs from the cached active tool, first switches the active extruder
 set_active_tool(), so the active extruder may change as a side effect. Blocked during
 active prints (gcode_state RUNNING or PREPARE) because a tool swap mid-print is
 catastrophic on H2D. With user_permission False the tool changes nothing and returns the
-refusal string "Error: user_permission must be True to perform this action." followed by
+refusal ``{"error": "user_permission must be True to perform this action. ..."}``, followed by
 a sentence naming this consequence.
 
 **Sibling disambiguation:** set_nozzle_config records which nozzle hardware is installed;
@@ -139,25 +138,25 @@ current configuration use get_nozzle_info.
 **Parameters**
 
 - `name` (string, required): Printer name as returned by get_configured_printers.
-- `diameter` (number, required): Nozzle diameter in mm. Pass one of 0.2, 0.4, 0.6, 0.8. Not fully enforced: 0 is accepted (NozzleDiameter.UNKNOWN) and sent to the printer, and a value that cannot be converted to a float (such as None) skips the "Invalid diameter" string and returns the generic "Error setting nozzle config" string.
-- `nozzle_type` (string, required): Nozzle material, case-insensitive. One of 'stainless_steel', 'hardened_steel', 'tungsten_carbide', 'brass', 'e3d'. 'brass' and 'e3d' work only on single-extruder printers. On a dual-extruder printer they have no encoded nozzle identifier, so the call returns "Error setting nozzle config on '&lt;name>': Unsupported nozzle_type for encoded ID: NozzleType.BRASS" (or E3D) AFTER set_active_tool() has already switched the active extruder.
+- `diameter` (number, required): Nozzle diameter in mm. Pass one of 0.2, 0.4, 0.6, 0.8. Not fully enforced: 0 is accepted (NozzleDiameter.UNKNOWN) and sent to the printer, and a value that cannot be converted to a float (such as None) skips the "Invalid diameter" error and returns the generic ``{"error": "Error setting nozzle config ..."}``.
+- `nozzle_type` (string, required): Nozzle material, case-insensitive. One of 'stainless_steel', 'hardened_steel', 'tungsten_carbide', 'brass', 'e3d'. 'brass' and 'e3d' work only on single-extruder printers. On a dual-extruder printer they have no encoded nozzle identifier, so the call returns ``{"error": "Error setting nozzle config on '<name>': Unsupported nozzle_type for encoded ID: NozzleType.BRASS"}`` (or E3D) AFTER set_active_tool() has already switched the active extruder.
 - `flow_type` (string, default `"standard"`): Nozzle flow type, case-insensitive. Must be one of 'standard', 'high_flow', 'tpu_high_flow'. Default 'standard'. On dual-extruder printers this IS sent to the printer: it is encoded into the SET_NOZZLE command's nozzle-identifier SKU alongside nozzle_type. On single-extruder printers the underlying SET_ACCESSORIES command carries no flow field, so flow_type has no effect there.
 - `extruder` (integer, default `0`): Extruder to configure on H2D: 0 = right nozzle, 1 = left nozzle, -1 = apply to all nozzles (extruder 0 then extruder 1). Default 0. Not range-checked: any other integer is forwarded to set_active_tool() and to the nozzle command.
 - `user_permission` (boolean, default `false`): Must be True to perform the change. Default False.
 
 **Returns**
 
-A plain string, never a dict. Success: "Nozzle config set to &lt;diameter>mm
+Success is a plain string: "Nozzle config set to &lt;diameter>mm
 &lt;nozzle_type> on &lt;extruder N | all extruders> of '&lt;name>'." This means the MQTT
 command(s) were published; the printer's acceptance is not awaited, so verify with
 get_nozzle_info after the next telemetry update. On dual-extruder printers the
-SET_NOZZLE command also carries a fixed wear of 0. Errors, all strings:
-the "Error: user_permission must be True ..." refusal; "Error: Printer '&lt;name>' not
-connected."; the active-print block message ("Blocked: '&lt;name>' is currently
-&lt;state>. ..."); "Error: Invalid diameter &lt;diameter>. Valid values: [...]";
-"Error: Unknown nozzle_type '&lt;nozzle_type>'. Valid: [...]"; "Error: Unknown
-flow_type '&lt;flow_type>'. Valid: [...]"; "Error setting nozzle config on '&lt;name>':
-&lt;exception>".
+SET_NOZZLE command also carries a fixed wear of 0. Errors are ``{"error": str}``:
+the ``{"error": "user_permission must be True ..."}`` refusal; ``{"error": "Printer '<name>'
+not connected."}``; ``{"error": "Invalid diameter <diameter>. Valid values: [...]"}``;
+``{"error": "Unknown nozzle_type '<nozzle_type>'. Valid: [...]"}``; ``{"error": "Unknown
+flow_type '<flow_type>'. Valid: [...]"}``; ``{"error": "Error setting nozzle config on
+'<name>': <exception>"}``. The active-print block: ``{"error": "Blocked: '<name>' is currently
+<state>. ..."}``.
 
 **Notes**
 
@@ -184,8 +183,7 @@ extruder. Blocked during active prints (gcode_state RUNNING or PREPARE): on H2D,
 swapping the active extruder mid-print crashes the inactive nozzle into the active
 print, and firmware provides NO protection against this because low-level command
 injection bypasses all print-job safety checks. With user_permission False the tool
-changes nothing and returns the refusal string "Error: user_permission must be True to
-perform this action." followed by a sentence naming this consequence.
+changes nothing and returns the refusal ``{"error": "user_permission must be True to perform this action. ..."}``, followed by a sentence naming this consequence.
 
 **Sibling disambiguation:** swap_tool only selects the active extruder. set_nozzle_config
 describes the installed nozzle hardware (and switches the active extruder itself only as
@@ -199,11 +197,11 @@ a side effect of that); set_nozzle_temp sets a nozzle temperature target.
 
 **Returns**
 
-A plain string, never a dict. Success: "Tool selection command sent: extruder &lt;N> now
-active on '&lt;name>'." Errors, all strings: the "Error: user_permission must be True
-..." refusal; "Error: Printer '&lt;name>' not connected."; the active-print block
-message ("Blocked: '&lt;name>' is currently &lt;state>. ..."); "Error swapping tool on
-'&lt;name>': &lt;exception>".
+Success is a plain string: "Tool selection command sent: extruder &lt;N> now
+active on '&lt;name>'." Errors are ``{"error": str}``: the ``{"error": "user_permission must be True
+..."}`` refusal; ``{"error": "Printer '<name>' not connected."}``; ``{"error": "Error swapping
+tool on '<name>': <exception>"}``. The active-print block:
+``{"error": "Blocked: '<name>' is currently <state>. ..."}``.
 
 **Notes**
 

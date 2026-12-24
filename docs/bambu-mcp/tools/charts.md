@@ -145,11 +145,9 @@ SVGs from 16-inch-wide figures carrying up to an hour of plotted points; several
 hundred KB is typical, estimated rather than measured), so it suits the
 ``/api/charts`` HTTP route or a human-facing consumer; an agent should call
 ``open_charts`` or ``get_monitoring_series`` instead of pulling it into context.
-This tool never returns a dict: when no telemetry collector exists for the printer
-(the printer was not configured when the server started) it returns a short HTML
-error page
-(``<html><body style=...><h2>Printer '<name>' not connected</h2></body></html>``)
-instead. It writes no file and opens no browser.
+When no telemetry collector exists for the printer (the printer was not configured when the
+server started) it returns ``{"error": "not_connected"}``.
+It writes no file and opens no browser.
 
 **Notes**
 

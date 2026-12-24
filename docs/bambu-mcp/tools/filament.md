@@ -2,13 +2,14 @@
 
 # Filament & AMS
 
-11 tools, defined in [`tools/filament.py`](https://github.com/synman/bambu-mcp/blob/main/tools/filament.py).
+12 tools, defined in [`tools/filament.py`](https://github.com/synman/bambu-mcp/blob/main/tools/filament.py).
 
 | Tool | Title | Access |
 |---|---|---|
 | [`calibrate_ams_remaining`](#calibrate_ams_remaining) | Rescan AMS Spool RFID | write |
 | [`get_ams_units`](#get_ams_units) | Get AMS Units | read-only |
 | [`get_external_spool`](#get_external_spool) | Get External Spool | read-only |
+| [`get_extrusion_calibrations`](#get_extrusion_calibrations) | Get Extrusion Calibrations | read-only |
 | [`get_filament_catalog`](#get_filament_catalog) | Get Filament Catalog | read-only |
 | [`load_filament`](#load_filament) | Load Filament | write |
 | [`send_ams_control_command`](#send_ams_control_command) | Send AMS Control Command | write |
@@ -29,7 +30,7 @@ as its remaining percentage, may be refreshed.
 
 **WRITE GUARD:** sends an RFID re-read request for the slot to the printer, which is asked to
 rescan the tag. With ``user_permission`` False the tool changes nothing and returns the
-refusal string naming that consequence.
+refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``calibrate_ams_remaining`` triggers a one-time RFID re-scan of a
 single slot. ``set_ams_user_setting`` changes the standing RFID-scan and remaining-
@@ -45,11 +46,11 @@ hand, and ``get_spool_info`` reads the updated spool data.
 
 **Returns**
 
-A ``str``. Success: ``"RFID re-scan triggered for AMS unit <unit_id> slot <slot_id>
-on '<name>'."``. Errors are ``"Error: ..."`` strings, never a dict: the
+Success is a ``str``: ``"RFID re-scan triggered for AMS unit <unit_id> slot <slot_id>
+on '<name>'."``. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Error: Printer '<name>' not connected."``, ``"Error: AMS unit <unit_id> not found
-on '<name>'."``, or ``"Error triggering RFID scan on '<name>': <exception>"`` when
+``{"error": "Printer '<name>' not connected."}``, ``{"error": "AMS unit <unit_id> not found
+on '<name>'."}``, or ``{"error": "Error triggering RFID scan on '<name>': <exception>"}`` when
 the command fails.
 
 **Notes**
@@ -108,7 +109,7 @@ Field semantics:
   not reported yet; with any other model (AMS_LITE, AMS_1) it has no dryer. Only an
   AMS 2 Pro or AMS HT carries one, and start_ams_dryer refuses the others.
 - The AMS model is identified by the `model` field (AMSModel enum name, e.g.
-  'AMS_2_PRO', 'AMS_HT'). See the enums knowledge module for all values.
+  'AMS_2_PRO', 'AMS_HT'). The ``filament`` skill holds the table.
 - On H2D: AMS 2 Pro (ams_id=0, first in list) feeds the RIGHT extruder (extruder 0);
   AMS HT (ams_id=128, second in list) feeds the LEFT extruder (extruder 1).
 - humidity_index scale: 1=WET (alert, filament needs drying), 5=DRY (good, no action
@@ -175,6 +176,43 @@ Telemetry names the holders 254 and 255. A single-nozzle printer has one physica
 holder, 254, but ``spools`` can still list both whenever ``vir_slot`` is reported.
 A dual-nozzle printer has a LEFT holder, 254, and a RIGHT holder, 255.
 
+## get_extrusion_calibrations
+
+**Get Extrusion Calibrations** · read-only
+
+Read the printer's saved pressure advance (K) table, fresh from the printer.
+
+**WHEN to use:** find the K value a spool really uses, or list the saved calibration
+profiles a slot can be switched to with ``select_extrusion_calibration``.
+
+**READ ONLY:** sends the printer one fixed query, ``extrusion_cali_get``, and returns its
+reply. It takes no free-form command and cannot set, select or delete a profile, so it
+needs no user_permission and is safe while a print runs.
+
+**Sibling disambiguation:** ``get_extrusion_calibrations`` returns the whole saved table and
+which row each loaded tray uses. ``get_spool_info`` returns each spool with its ``k``
+already filled from this table. ``select_extrusion_calibration`` changes which row a
+tray uses and is a printer write.
+
+**Parameters**
+
+- `name` (string, required): Configured printer name (see ``get_configured_printers``).
+
+**Returns**
+
+``{"calibrations": [dict], "trays": [dict]}``. Each calibrations row is what the
+printer reports: ``cali_idx`` (row id), ``extruder_id`` (H2D: 0 right, 1 left),
+``filament_id`` (catalog code such as GFB00), ``k_value`` (string, for example
+"0.024000"), ``name``, ``nozzle_diameter``, ``nozzle_id``, plus any other field the
+firmware sends. An empty list means the printer has no saved rows. Each trays entry
+is ``{"id", "ams_id", "slot_id", "type", "tray_info_idx", "cali_idx", "k"}`` for a
+tray holding filament; ``cali_idx`` -1 is the printer's default profile and its
+``k`` is null, meaning no reading, never zero. Errors:
+``{"error": "Printer '<name>' not connected"}``, or
+``{"error": "K table read failed for '<name>': <detail>"}`` when the session is down,
+the nozzle size is unknown or the printer does not answer within 5 seconds. A
+missing reply is always an error, never an empty table.
+
 ## get_filament_catalog
 
 **Get Filament Catalog** · read-only
@@ -214,7 +252,7 @@ extruder while no print is active.
 
 **WRITE GUARD:** sends a load-filament command to the printer, which starts feeding filament
 from the chosen slot into the extruder. With ``user_permission`` False the tool changes
-nothing and returns the refusal string naming that consequence. A second gate blocks the
+nothing and returns the refusal, ``{"error": str}``, naming that consequence. A second gate blocks the
 call while the printer is printing (see Returns).
 
 **Sibling disambiguation:** ``load_filament`` feeds filament into the extruder;
@@ -225,32 +263,28 @@ only changes the filament metadata stored for a slot and moves no filament.
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
 - `unit_id` (integer, required): AMS index (0-based position in the ``get_ams_units`` ``units`` list). A value outside that range is matched against the raw hardware ams_id.
-- `slot_id` (integer, required): Slot within the unit (0-3). Use 254 to load from the external spool holder. On a dual-nozzle printer 254 is the LEFT holder and 255 is the RIGHT holder. bpm sends a holder load as Bambu Studio does (ams_id 254/255, slot_id 0, target 254/255); on hardware, neither holder load has been observed yet. The external spool holder is a separate filament feeder that attaches to the printer's side, holding one spool outside the AMS unit. get_external_spool() reports what is loaded on it.
+- `slot_id` (integer, required): Slot within the unit (0-3). Use 254 to load from the external spool holder. On a dual-nozzle printer 254 is the LEFT holder and 255 is the RIGHT holder. bpm sends a holder load as Bambu Studio does (ams_id 254/255, slot_id 0, target 254/255). A right-holder load has been accepted on an H2D; no left-holder load has been observed. The external spool holder is a separate filament feeder that attaches to the printer's side, holding one spool outside the AMS unit. get_external_spool() reports what is loaded on it.
 - `user_permission` (boolean, default `false`): Must be True to execute. Default False.
 
 **Returns**
 
-A ``str``. Success: ``"Load filament command sent for AMS unit <unit_id> slot
+Success is a ``str``: ``"Load filament command sent for AMS unit <unit_id> slot
 <slot_id> on '<name>'."``, returned after waiting up to 5 seconds for a refusal. A
 refusal the printer sends back (for example while the unit is drying) returns
-``"Error: '<name>' refused the load from AMS unit <unit_id> slot <slot_id>: <reason>"``
-with the printer's own reason: bpm's ``command_error`` entry in ``hms_errors``. Errors
-are strings, never a dict: the
+``{"error": "'<name>' refused the load from AMS unit <unit_id> slot <slot_id>: <reason>"}``
+with the printer's own reason: bpm's ``command_error`` entry in ``hms_errors``. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Error: Printer '<name>' not connected."``, the active-print block message
-(``"Blocked: '<name>' is currently <gcode_state>. load_filament is not safe while
-a print is active. ..."``), ``"Error: AMS unit <unit_id> not found on '<name>'."``, or
-``"Error loading filament on '<name>': <exception>"`` when the command fails.
+``{"error": "Printer '<name>' not connected."}``, the active-print block (``{"error": "Blocked: '<name>' is currently <gcode_state>. load_filament is not safe while
+a print is active. ..."}``), ``{"error": "AMS unit <unit_id> not found on '<name>'."}``, or
+``{"error": "Error loading filament on '<name>': <exception>"}`` when the command fails.
 
 **Notes**
 
 H2D dual-extruder pairing (AMS 2 Pro to the RIGHT extruder, AMS HT to the LEFT) is
 printer behavior that get_ams_units reports per unit as assigned_to_extruder; this
-code does not establish it. The tool sends only the resolved ams_id and slot_id: the
-printer library copies slot_id into the command's target field, which bpm's protocol
-reference describes as the extruder to load into, and it marks multi-unit loading
-unfinished (TODO: refactor to support multiple AMSs). Loading from a unit other than
-the first is therefore unverified.
+code does not establish it. The tool passes the resolved ams_id and slot_id to the
+printer library, which sends target ``ams_id * 4 + slot_id`` for an AMS unit, and the
+``ams_id`` itself for an AMS HT or an external holder.
 
 To find the correct unit_id: call get_ams_units() and use the positional
 index (0-based) of the desired unit in the returned list. ams_id values are assigned
@@ -278,7 +312,7 @@ printer offers are the ``actions`` of the ``device_error`` entry in ``get_hms_er
 feed, resets the AMS, tells a waiting load to go on, cancels the running load or unload
 ('ABORT'), or, for 'RESUME', unblocks the AMS feed and by default resumes the halted
 print job. With ``user_permission`` False the tool changes nothing and returns the
-refusal string naming that consequence.
+refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``send_ams_control_command`` acts on the AMS and, for 'RESUME',
 also resumes the print. ``pause_print`` and ``resume_print`` act on the print job itself;
@@ -293,12 +327,12 @@ do not call ``resume_print`` after 'RESUME', as that would be a duplicate comman
 
 **Returns**
 
-A ``str``. Success: ``"AMS control command <CMD> sent to '<name>'."`` with CMD in
-upper case. Errors are ``"Error: ..."`` strings, never a dict: the
+Success is a ``str``: ``"AMS control command <CMD> sent to '<name>'."`` with CMD in
+upper case. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Error: Printer '<name>' not connected."``, ``"Error: Unknown AMS control command
-'<cmd>'. Must be one of: PAUSE, RESUME, RESET, DONE, ABORT."``, or ``"Error sending AMS control
-command to '<name>': <exception>"`` when the command fails.
+``{"error": "Printer '<name>' not connected."}``, ``{"error": "Unknown AMS control command
+'<cmd>'. Must be one of: PAUSE, RESUME, RESET, DONE, ABORT."}``, or ``{"error": "Error sending AMS control
+command to '<name>': <exception>"}`` when the command fails.
 
 **Notes**
 
@@ -327,7 +361,7 @@ nozzle temperature range) to the printer in a single command, overwriting what t
 currently holds; filament_id, filament_name and filament_type left at their defaults are
 sent as empty strings, an empty color is not sent (opaque white is written instead), and
 temperatures left at -1 are sent as -1. With ``user_permission`` False the tool changes
-nothing and returns the refusal string naming the overwrite.
+nothing and returns the refusal, ``{"error": str}``, naming the overwrite.
 
 **Sibling disambiguation:** ``set_ams_filament_setting`` writes the slot's stored filament
 fields and moves no filament. ``calibrate_ams_remaining`` asks the printer to re-read the
@@ -349,11 +383,11 @@ filament, and ``get_spool_info`` reads the resulting spool data.
 
 **Returns**
 
-A ``str``. Success: ``"Filament setting updated for AMS unit <unit_id> slot
-<slot_id> on '<name>'."``. Errors are ``"Error: ..."`` strings, never a dict: the
+Success is a ``str``: ``"Filament setting updated for AMS unit <unit_id> slot
+<slot_id> on '<name>'."``. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Error: Printer '<name>' not connected."``, ``"Error: AMS unit <unit_id> not found
-on '<name>'."``, or ``"Error setting filament on '<name>': <exception>"`` when the
+``{"error": "Printer '<name>' not connected."}``, ``{"error": "AMS unit <unit_id> not found
+on '<name>'."}``, or ``{"error": "Error setting filament on '<name>': <exception>"}`` when the
 command fails.
 
 **Notes**
@@ -388,7 +422,7 @@ power-on, or the RFID scan when a spool is inserted.
 
 **WRITE GUARD:** sends the AMS user-setting command to the printer, which changes one of the
 three AMS user settings on the printer. With ``user_permission`` False the tool changes
-nothing and returns the refusal string naming that consequence.
+nothing and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``set_ams_user_setting`` changes a standing AMS behavior setting.
 ``calibrate_ams_remaining`` triggers a one-time RFID re-scan of a single slot, and
@@ -403,11 +437,11 @@ nothing and returns the refusal string naming that consequence.
 
 **Returns**
 
-A ``str``. Success: ``"AMS setting '<setting>' set to <value> on '<name>'."``. Errors
-are ``"Error: ..."`` strings, never a dict: the ``_permission_denied`` refusal when
-``user_permission`` is False, ``"Error: Printer '<name>' not connected."``,
-``"Error: Unknown setting '<setting>'. Supported: [...]"``, or ``"Error setting AMS
-user setting on '<name>': <exception>"`` when the command fails.
+Success is a ``str``: ``"AMS setting '<setting>' set to <value> on '<name>'."``. Errors
+are ``{"error": str}``: the ``_permission_denied`` refusal when
+``user_permission`` is False, ``{"error": "Printer '<name>' not connected."}``,
+``{"error": "Unknown setting '<setting>'. Supported: [...]"}``, or ``{"error": "Error setting AMS
+user setting on '<name>': <exception>"}`` when the command fails.
 
 **Notes**
 
@@ -441,7 +475,7 @@ example when ``get_ams_units`` shows a low ``humidity_index``.
 
 **WRITE GUARD:** sends a start-drying command that turns on the unit's dryer heater at the
 given temperature for the given duration. With ``user_permission`` False the tool changes
-nothing and returns the refusal string naming that consequence.
+nothing and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``start_ams_dryer`` turns the dryer on and waits up to 10
 seconds for the unit to report DRYING; ``stop_ams_dryer`` turns it off.
@@ -458,22 +492,22 @@ seconds for the unit to report DRYING; ``stop_ams_dryer`` turns it off.
 
 **Returns**
 
-A ``str``. Success: ``"AMS dryer started on unit <unit_id> (ams_id=<ams_id>):
+Success is a ``str``: ``"AMS dryer started on unit <unit_id> (ams_id=<ams_id>):
 <target_temp>°C for <duration_hours>h on '<name>'. heater_state=DRYING"``. Errors are
-``"Error: ..."`` strings, never a dict: the ``_permission_denied`` refusal when
-``user_permission`` is False, ``"Error: Printer '<name>' not connected."``,
-``"Error: AMS unit <unit_id> not found on '<name>'."``, ``"Error: <reason> Nothing was sent
-to '<name>'."`` when the unit has no dryer, the temperature or duration is out of
+``{"error": str}``: the ``_permission_denied`` refusal when
+``user_permission`` is False, ``{"error": "Printer '<name>' not connected."}``,
+``{"error": "AMS unit <unit_id> not found on '<name>'."}``, ``{"error": "<reason> Nothing was sent
+to '<name>'."}`` when the unit has no dryer, the temperature or duration is out of
 range, or the AMS reports a reason it cannot dry now (bpm's ``dryer.refusal_message``,
 e.g. filament left in the AMS outlet; checked before anything is published),
-``"Error: '<name>' refused the AMS dryer start on unit <unit_id> (ams_id=<ams_id>):
-<printer's reason> (<HMS code>)"`` as soon as the printer's reply refuses the command,
-``"Error: AMS dryer command
+``{"error": "'<name>' refused the AMS dryer start on unit <unit_id> (ams_id=<ams_id>):
+<printer's reason> (<HMS code>)"}`` as soon as the printer's reply refuses the command,
+``{"error": "AMS dryer command
 sent to unit <unit_id> (ams_id=<ams_id>) on '<name>' but heater_state did not reach
 DRYING within 10s (final state: <STATE or unknown>). Check get_ams_units for current
-state."`` (the command WAS sent in that case; it is returned after the full 10s, or
+state."}`` (the command WAS sent in that case; it is returned after the full 10s, or
 sooner when heater_state reads ERROR or falls back to OFF after showing another
-state since the command), or ``"Error starting AMS dryer on '<name>': <exception>"``
+state since the command), or ``{"error": "Error starting AMS dryer on '<name>': <exception>"}``
 when the command fails. One more outcome that is not an error: ``"AMS dryer command
 sent to unit <unit_id> (ams_id=<ams_id>) on '<name>', but the unit was already DRYING
 before the command and heater_state never changed, so it cannot show whether the
@@ -531,7 +565,7 @@ Stop the AMS filament dryer on the specified unit.
 
 **WRITE GUARD:** sends a turn-off-drying command that switches the unit's dryer off and ends
 its drying cycle. With ``user_permission`` False the tool changes nothing and returns the
-refusal string naming that consequence.
+refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``stop_ams_dryer`` turns the dryer off; ``start_ams_dryer`` turns
 it on. ``get_ams_units`` reads the resulting ``dryer.state``.
@@ -544,12 +578,12 @@ it on. ``get_ams_units`` reads the resulting ``dryer.state``.
 
 **Returns**
 
-A ``str``. Success: ``"AMS dryer stopped on unit <unit_id> (ams_id=<ams_id>) on
-'<name>'."``. Errors are ``"Error: ..."`` strings, never a dict: the
+Success is a ``str``: ``"AMS dryer stopped on unit <unit_id> (ams_id=<ams_id>) on
+'<name>'."``. Errors are ``{"error": str}``: the
 ``_permission_denied`` refusal when ``user_permission`` is False,
-``"Error: Printer '<name>' not connected."``, ``"Error: AMS unit <unit_id> not found
-on '<name>'."``, ``"Error: <reason>. Nothing was sent to '<name>'."`` when bpm refuses
-the unit (it has no dryer), or ``"Error stopping AMS dryer on '<name>': <exception>"``
+``{"error": "Printer '<name>' not connected."}``, ``{"error": "AMS unit <unit_id> not found
+on '<name>'."}``, ``{"error": "<reason>. Nothing was sent to '<name>'."}`` when bpm refuses
+the unit (it has no dryer), or ``{"error": "Error stopping AMS dryer on '<name>': <exception>"}``
 when the command fails.
 
 ## unload_filament
@@ -563,7 +597,7 @@ AMS while no print is active.
 
 **WRITE GUARD:** sends an unload-filament command to the printer, which starts retracting
 the loaded filament out of the extruder. With ``user_permission`` False the tool changes
-nothing and returns the refusal string naming that consequence. A second gate blocks the
+nothing and returns the refusal, ``{"error": str}``, naming that consequence. A second gate blocks the
 call while the printer is printing (see Returns).
 
 **Sibling disambiguation:** ``unload_filament`` retracts the loaded filament back into the
@@ -578,15 +612,13 @@ AMS and takes an optional unit, no slot; ``load_filament`` feeds a chosen slot i
 
 **Returns**
 
-A ``str``. Success: ``"Unload filament command sent to '<name>'."``, returned after
+Success is a ``str``: ``"Unload filament command sent to '<name>'."``, returned after
 waiting up to 5 seconds for a refusal. A refusal the printer sends back returns
-``"Error: '<name>' refused the unload from AMS unit <ams_id>: <reason>"``, and an
-unknown ``unit_id`` returns ``"Error: AMS unit <unit_id> not found on '<name>'."``. Errors are
-strings, never a dict: the ``_permission_denied`` refusal when ``user_permission`` is
-False, ``"Error: Printer '<name>' not connected."``, the active-print block message
-(``"Blocked: '<name>' is currently <gcode_state>. unload_filament is not safe
-while a print is active. ..."``), or ``"Error unloading filament on '<name>':
-<exception>"`` when the command fails.
+``{"error": "'<name>' refused the unload from AMS unit <ams_id>: <reason>"}``, and an
+unknown ``unit_id`` returns ``{"error": "AMS unit <unit_id> not found on '<name>'."}``. Errors are ``{"error": str}``: the ``_permission_denied`` refusal when ``user_permission`` is
+False, ``{"error": "Printer '<name>' not connected."}``, the active-print block (``{"error": "Blocked: '<name>' is currently <gcode_state>. unload_filament is not safe
+while a print is active. ..."}``), or ``{"error": "Error unloading filament on '<name>':
+<exception>"}`` when the command fails.
 
 **Notes**
 

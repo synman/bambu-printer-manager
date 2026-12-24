@@ -27,7 +27,7 @@ canceled") before starting a new print.
 
 **WRITE GUARD:** sends two MQTT commands that reset the printer's print_error value and
 acknowledge the error dialog. With ``user_permission`` unset the tool changes nothing and
-returns the refusal string naming that consequence.
+returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``get_hms_errors`` only reads the current HMS errors and the raw
 print_error code and changes nothing; ``clear_print_error`` sends the commands that dismiss
@@ -42,10 +42,10 @@ the error. It does not resume or restart a job (see ``resume_print``).
 
 **Returns**
 
-A string. Success: ``"clear_print_error command sent to '<name>' (print_error=<n>)."``.
-Errors are strings starting with ``"Error"``: the refusal ``"Error: user_permission must
-be True to perform this action. <consequence>"``, ``"Error: Printer '<name>' not
-connected."``, or ``"Error clearing print error on '<name>': <exception>"``.
+Success is a string: ``"clear_print_error command sent to '<name>' (print_error=<n>)."``.
+Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must
+be True to perform this action. <consequence>"}``, ``{"error": "Printer '<name>' not
+connected."}``, or ``{"error": "Error clearing print error on '<name>': <exception>"}``.
 
 **Notes**
 
@@ -67,7 +67,7 @@ a problem, with the intent to continue the same job afterwards.
 
 **WRITE GUARD:** sends a pause command over MQTT that halts the running print job; the printer
 finishes the current move before stopping. With ``user_permission`` unset the tool changes
-nothing and returns the refusal string naming that consequence.
+nothing and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``pause_print`` is reversible with ``resume_print``; ``stop_print``
 cancels the job and it cannot be resumed. ``send_ams_control_command`` with cmd 'PAUSE'
@@ -80,10 +80,9 @@ pauses the AMS feed rather than the print job.
 
 **Returns**
 
-A string. Success: ``"Pause command sent to '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."``, or
-``"Error pausing '<name>': <exception>"``.
+Success is a string: ``"Pause command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
+``{"error": "Error pausing '<name>': <exception>"}``.
 
 ## resume_print
 
@@ -98,7 +97,7 @@ The stage names and codes are bpm's; ``get_job_info`` lists them under ``stage_i
 
 **WRITE GUARD:** sends a resume command over MQTT that restarts the paused job, so the toolhead
 starts moving again. With ``user_permission`` unset the tool changes nothing and returns the
-refusal string naming that consequence.
+refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** for AMS-triggered pauses (filament runout stg_cur=6, or an active AMS
 HMS error) use ``send_ams_control_command`` with cmd 'RESUME' instead; it unblocks the AMS
@@ -111,14 +110,9 @@ feed and resumes the print in one operation. ``pause_print`` is the opposite act
 
 **Returns**
 
-A string. Success: ``"Resume command sent to '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."``, or
-``"Error resuming '<name>': <exception>"``.
-
-**Notes**
-
-See kb_get('bambu-pause-state-recovery') for the full pause-cause decision table.
+Success is a string: ``"Resume command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
+``{"error": "Error resuming '<name>': <exception>"}``.
 
 ## select_extrusion_calibration
 
@@ -126,15 +120,15 @@ See kb_get('bambu-pause-state-recovery') for the full pause-cause decision table
 
 Select an extrusion calibration profile for a specific filament spool.
 
-**WHEN to use:** switch which saved extrusion (flow) calibration profile a filament slot uses,
+**WHEN to use:** switch which saved extrusion (K, pressure advance) calibration profile a filament slot uses,
 typically when the printer is idle and a spool has more than one saved profile.
 
 **WRITE GUARD:** sends an MQTT command that selects which saved extrusion (k-factor, flow
 dynamics) calibration profile the printer uses for the chosen tray.
 There is no active-print guard: using this tool while a print is active (gcode_state
-RUNNING/PREPARE) may interfere with the active job's flow settings, so prefer calling it only
+RUNNING/PREPARE) may interfere with the active job's K value, so prefer calling it only
 when the printer is idle. With ``user_permission`` unset the tool changes nothing and returns
-the refusal string naming that consequence.
+the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``select_extrusion_calibration`` picks among saved calibration
 profiles only; ``set_ams_filament_setting`` changes the slot's filament identity fields, and
@@ -144,23 +138,23 @@ profiles only; ``set_ams_filament_setting`` changes the slot's filament identity
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
 - `tray_id` (integer, required): The absolute tray identifier for the filament slot to calibrate, computed per AMS type from the hardware ams_id read live from ``get_ams_units`` (never hardcode): - 4-slot AMS (ams_id &lt; 128): tray_id = ams_id \* 4 + slot_id. AMS 2 Pro ams_id=0, slot 1 → 1; a second unit ams_id=1, slot 0 → 4. - AMS HT (ams_id >= 128): tray_id = ams_id + slot_id. ams_id=128, slot 0 → 128. - External spool holder → 254 (the only holder on a single-nozzle printer, the LEFT holder on a dual-nozzle printer); the RIGHT holder is 255. ``unit_index * 4 + slot_id`` is wrong for AMS HT. For an AMS HT tray_id the printer library derives the command's ams_id as floor(tray_id / 4) (32 for 128); this is not verified against firmware.
-- `cali_idx` (integer, default `-1`): The index of the saved calibration profile to activate. -1 (default) selects the default profile (bpm: "defaults to -1 (the default profile)"); whether the printer instead auto-selects a best match for the loaded filament is not established by this code. Use ``get_spool_info`` to see currently loaded filaments and their tray_ids before calling this.
+- `cali_idx` (integer, default `-1`): The index of the saved calibration profile to activate. -1 (default) selects the default profile (bpm: "defaults to -1 (the default profile)"); whether the printer instead auto-selects a best match for the loaded filament is not established by this code. Call ``get_extrusion_calibrations`` first: it lists the valid ``cali_idx`` rows with their K value, filament and nozzle, and the row each tray uses now. ``get_spool_info`` shows the loaded filaments and their tray ids.
 - `user_permission` (boolean, default `false`): Set to True after the operator approves changing the calibration.
 
 **Returns**
 
-A string. Success: ``"Extrusion calibration profile selected for tray_id <n>
-(cali_idx=<m>) on '<name>'."``. Errors are strings starting with ``"Error"``: the refusal
-``"Error: user_permission must be True to perform this action. <consequence>"``,
-``"Error: Printer '<name>' not connected."``, or ``"Error selecting extrusion calibration
-profile on '<name>': <exception>"``.
+Success is a string: ``"Extrusion calibration profile selected for tray_id <n>
+(cali_idx=<m>) on '<name>'."``. Errors are ``{"error": str}``: the refusal
+``{"error": "user_permission must be True to perform this action. <consequence>"}``,
+``{"error": "Printer '<name>' not connected."}``, or ``{"error": "Error selecting extrusion calibration
+profile on '<name>': <exception>"}``.
 
 **Notes**
 
 Bambu printers can store multiple extrusion calibration profiles per filament slot.
-Extrusion calibration (also called flow calibration) tunes the amount of filament pushed
-through the nozzle so the printed lines match the intended dimensions. The refusal string
-describes the change as altering the flow rate applied to the filament.
+The profile selected here is the K (pressure advance, flow dynamics) value, which times the
+extrusion pressure at speed changes. It is not the flow ratio or flow rate, which this tool
+does not change.
 
 ## send_gcode
 
@@ -175,7 +169,7 @@ fan) prefer the dedicated tools instead.
 **WRITE GUARD:** sends raw G-code that the printer applies immediately to the hardware,
 bypassing all print-job safety checks. Incorrect commands can crash the toolhead, damage the
 printer, or trigger a fault. With ``user_permission`` unset the tool changes nothing and
-returns the refusal string naming that consequence. It is also blocked during active prints,
+returns the refusal, ``{"error": str}``, naming that consequence. It is also blocked during active prints,
 judged from the last telemetry this server received: it blocks only when gcode_state reads
 RUNNING or PREPARE, and does NOT block when the state is empty or unreadable (before the
 first status report, or while the MQTT session is paused and the cached state is stale).
@@ -195,12 +189,12 @@ subject to the active-print block.
 
 **Returns**
 
-A string. Success: ``"G-code sent to '<name>'."``. Errors are strings: the refusal
-``"Error: user_permission must be True to perform this action. <consequence>"``,
-``"Error: Printer '<name>' not connected."``, the active-print block ``"Blocked: '<name>'
+Success is a string: ``"G-code sent to '<name>'."``. Errors are ``{"error": str}``: the refusal
+``{"error": "user_permission must be True to perform this action. <consequence>"}``,
+``{"error": "Printer '<name>' not connected."}``, the active-print block, ``{"error": "Blocked: '<name>'
 is currently <RUNNING|PREPARE>. send_gcode is not safe while a print is active. Wait for
-the print to finish, pause it first, or cancel it."``, or ``"Error sending G-code to
-'<name>': <exception>"``.
+the print to finish, pause it first, or cancel it."}``, or ``{"error": "Error sending G-code to
+'<name>': <exception>"}``.
 
 ## set_print_option
 
@@ -213,7 +207,7 @@ auto recovery after a power loss or the AMS filament tangle detector.
 
 **WRITE GUARD:** sends an MQTT command that changes the named option on the printer, which
 changes how the printer reacts to faults, runouts and events. With ``user_permission`` unset
-the tool changes nothing and returns the refusal string naming that consequence. The printer
+the tool changes nothing and returns the refusal, ``{"error": str}``, naming that consequence. The printer
 library builds the MQTT payload from a shared, accumulating command template, so each call
 also re-sends every print option set earlier in this server process (and, once auto_recovery
 has been set, its ``option`` field), possibly re-applying a value since changed at the
@@ -234,11 +228,11 @@ control, use ``set_nozzle_clumping_detection`` and ``set_air_printing_detection`
 
 **Returns**
 
-A string. Success: ``"Option '<option>' set to <enabled> on '<name>'."``. Errors are
-strings starting with ``"Error"``: the refusal ``"Error: user_permission must be True to
-perform this action. <consequence>"``, ``"Error: Printer '<name>' not connected."``,
-``"Error: Unknown option '<option>'. Supported: [...]"``, or ``"Error setting option on
-'<name>': <exception>"``.
+Success is a string: ``"Option '<option>' set to <enabled> on '<name>'."``. Errors are
+``{"error": str}``: the refusal ``{"error": "user_permission must be True to
+perform this action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``,
+``{"error": "Unknown option '<option>'. Supported: [...]"}``, or ``{"error": "Error setting option on
+'<name>': <exception>"}``.
 
 ## set_print_speed
 
@@ -251,7 +245,7 @@ print or a faster one for a draft.
 
 **WRITE GUARD:** sends a print-speed command over MQTT that changes the printer's speed
 profile (toolhead speed, acceleration, noise and vibration). With ``user_permission`` unset
-the tool changes nothing and returns the refusal string naming that consequence.
+the tool changes nothing and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``set_print_speed`` sets the overall speed profile (firmware codes
 1-4); ``set_fan_speed`` changes the speed of a single fan and leaves the speed profile as it
@@ -265,11 +259,10 @@ is.
 
 **Returns**
 
-A string. Success: ``"Speed level set to '<level>' on '<name>'."``. Errors are strings
-starting with ``"Error"``: the refusal ``"Error: user_permission must be True to perform
-this action. <consequence>"``, ``"Error: Printer '<name>' not connected."``,
-``"Error: Invalid speed_level '<x>'. Choose from: [...]"``, or ``"Error setting speed on
-'<name>': <exception>"``.
+Success is a string: ``"Speed level set to '<level>' on '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform
+this action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``,
+``{"error": "Invalid speed_level '<x>'. Choose from: [...]"}``, or ``{"error": "Error setting speed on
+'<name>': <exception>"}``.
 
 **Notes**
 
@@ -292,7 +285,7 @@ rest of the plate keeps printing.
 **WRITE GUARD:** sends a skip-objects command over MQTT; the printhead physically avoids the
 skipped objects for the remainder of the print, and objects cannot be un-skipped once
 skipped in the current print job. With ``user_permission`` unset the tool changes nothing
-and returns the refusal string naming that consequence.
+and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``skip_objects`` cancels only the listed objects and the job keeps
 running; ``stop_print`` cancels the whole job. ``get_project_info`` supplies the object ids.
@@ -305,11 +298,11 @@ running; ``stop_print`` cancels the whole job. ``get_project_info`` supplies the
 
 **Returns**
 
-A string. Success: ``"Skip-objects command sent for IDs <list> on '<name>'."``. Errors
-are strings starting with ``"Error"``: the refusal ``"Error: user_permission must be True
-to perform this action. <consequence>"``, ``"Error: Printer '<name>' not connected."``,
-``"Error: object_list must not be empty."``, or ``"Error skipping objects on '<name>':
-<exception>"``.
+Success is a string: ``"Skip-objects command sent for IDs <list> on '<name>'."``. Errors
+are ``{"error": str}``: the refusal ``{"error": "user_permission must be True
+to perform this action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``,
+``{"error": "object_list must not be empty."}``, or ``{"error": "Error skipping objects on '<name>':
+<exception>"}``.
 
 **Notes**
 
@@ -326,7 +319,7 @@ destructive, so use ``pause_print`` instead when the job should continue later.
 
 **WRITE GUARD:** sends a stop command over MQTT that cancels the current print job; the print
 cannot be resumed after stopping. With ``user_permission`` unset the tool changes nothing
-and returns the refusal string naming that consequence.
+and returns the refusal, ``{"error": str}``, naming that consequence.
 
 **Sibling disambiguation:** ``stop_print`` ends the whole job permanently; ``pause_print`` holds
 it and ``resume_print`` continues it. ``skip_objects`` cancels only chosen objects and lets
@@ -339,7 +332,6 @@ the rest of the job finish.
 
 **Returns**
 
-A string. Success: ``"Stop command sent to '<name>'."``. Errors are strings starting
-with ``"Error"``: the refusal ``"Error: user_permission must be True to perform this
-action. <consequence>"``, ``"Error: Printer '<name>' not connected."``, or
-``"Error stopping '<name>': <exception>"``.
+Success is a string: ``"Stop command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
+``{"error": "Error stopping '<name>': <exception>"}``.

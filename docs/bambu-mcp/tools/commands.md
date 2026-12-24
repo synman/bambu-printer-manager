@@ -25,7 +25,7 @@ or put the printer into an unrecoverable state.
 command asks the firmware to do happens on the hardware and may not be reversible.
 ``user_permission`` must be explicitly True (mandatory write-protection gate). With it
 False (the default) the tool changes nothing, contacts no printer, and returns the
-refusal ``{"error": "Error: user_permission must be True to perform this action. <what
+refusal ``{"error": "user_permission must be True to perform this action. <what
 this would do>"}``.
 
 **Sibling disambiguation:** ``send_mqtt_command`` publishes any MQTT JSON command and is NOT
@@ -36,7 +36,7 @@ while a print is active (gcode_state RUNNING/PREPARE). Prefer the dedicated tool
 **Parameters**
 
 - `name` (string, required): Configured printer name; the printer serial number is looked up automatically from the stored credentials for it, so you do not supply the serial.
-- `command_json` (string, required): A valid JSON string matching the Bambu Lab MQTT command schema (see kb_get('bambu-mqtt-commands') for field details). It is parsed and re-serialised before publishing to device/{serial}/request via printer.send_anything().
+- `command_json` (string, required): A valid JSON string matching the Bambu Lab MQTT command schema. It is parsed and re-serialised before publishing to device/{serial}/request via printer.send_anything().
 - `user_permission` (boolean, default `false`): Must be explicitly True to send; defaults to False (refuses).
 
 **Returns**
@@ -45,15 +45,15 @@ On success: ``{"success": True, "message": "Command sent to '<name>'.", "command
 <the parsed command>}``. On failure: ``{"error": str}``, with the message being the
 refusal above when ``user_permission`` is False, ``"Printer '<name>' not
 connected"`` (returned only when no session exists under that name, not when the
-session's MQTT link is down), ``"Invalid JSON: <detail>"``, or ``"Error sending
-command to '<name>': <detail>"``.
+session's MQTT link is down), ``"Invalid JSON: <detail>"``, or ``{"error": "Error sending
+command to '<name>': <detail>"}``.
 
 **Notes**
 
 ``success`` means the command was handed to the MQTT client: the publish result is not
 checked and the firmware's acceptance is not confirmed. If the printer's MQTT connection
-is down the client may hold the message and deliver it after it reconnects, at an
-unpredictable time and possibly mid-print, so re-check ``get_printer_state`` and
+is down the command is normally lost, although the tool still reports success (it is
+published at QoS 0), so check ``get_printer_state`` and
 ``get_printer_connection_status`` before assuming the command did or did not run.
 
 CAUTION: this tool is intentionally NOT gated by the active-print guard because it
