@@ -300,6 +300,8 @@ class BambuClimate:
     """Raw current mode."""
     airduct_sub_mode: int = -1
     """Raw sub mode."""
+    air_filtration_on: bool = False
+    """The cooling-mode filter switch ("Use cooling filter"): `airduct_sub_mode == 1`, the test Bambu Studio's `IsCoolingFilerOn()` uses. Only meaningful when `capabilities.has_cooling_filter` is true."""
     chamber_temp: float = 0.0
     """Chamber temp."""
     chamber_temp_target: int = 0
@@ -485,6 +487,8 @@ class BambuState:
             caps["has_auto_switch_filament_support"] = True
         if airduct_root:
             caps["has_air_filtration"] = True
+            if int(airduct_root.get("subMode", -1)) >= 0:
+                caps["has_cooling_filter"] = True
         if len(extruder_root.get("info", [])) > 1:
             caps["has_dual_extruder"] = True
 
@@ -525,6 +529,9 @@ class BambuState:
             )
             updates["climate"].airduct_sub_mode = int(
                 airduct_root.get("subMode", base.climate.airduct_sub_mode)
+            )
+            updates["climate"].air_filtration_on = (
+                updates["climate"].airduct_sub_mode == 1
             )
 
             if updates["climate"].airduct_mode == 1:

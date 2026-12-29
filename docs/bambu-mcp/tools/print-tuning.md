@@ -2,12 +2,13 @@
 
 # Print Tuning
 
-8 tools, defined in [`tools/print_tuning.py`](https://github.com/synman/bambu-mcp/blob/main/tools/print_tuning.py).
+9 tools, defined in [`tools/print_tuning.py`](https://github.com/synman/bambu-mcp/blob/main/tools/print_tuning.py).
 
 | Tool | Title | Access |
 |---|---|---|
 | [`apply_slice_settings`](#apply_slice_settings) | Apply Slice Settings | write |
 | [`build_flow_rate_tiles`](#build_flow_rate_tiles) | Build Flow Rate Tiles | write |
+| [`build_flow_speed_tiles`](#build_flow_speed_tiles) | Build Flow Speed Tiles | write |
 | [`compare_gcode_stops`](#compare_gcode_stops) | Compare G-code Stops By Area | read-only |
 | [`plan_calibration_tower`](#plan_calibration_tower) | Plan Calibration Tower | read-only |
 | [`ramp_flow_tower`](#ramp_flow_tower) | Ramp Flow Tower | write |
@@ -64,6 +65,34 @@ and ``face``; ``layout`` is rows of labels from back to front, each left to righ
 layer, scale and line values, ``printer_model`` and ``area``. ``{"error": ...}`` for a bad or missing
 file, a nozzle or max flow out of range, a ``place`` other than "camera" or "grid", or a ``.flow_tiles``
 file that already exists.
+
+## build_flow_speed_tiles
+
+**Build Flow Speed Tiles** · write
+
+Build the project file of a speed plate: flat tiles that differ only in the volumetric speed of their top skin.
+
+**WHEN to use:** a max flow tower gave a rough limit and you want the fastest speed that still prints a
+smooth top. Load the ``flow-tile-judge`` skill first. It makes new files on this server and sends
+nothing to a printer.
+
+**Parameters**
+
+- `project_file` (string, required): File name of an unsliced ``.3mf`` project with one object and the right printer, nozzle and filament preset, uploaded to ``/api/upload_file_to_host``. Its object is replaced.
+- `speeds` (array of number, required): 2 to 12 volumetric speeds in mm3/s, 0.5 to 99.9, such as ``[3.0, 3.1, 3.2]``. Each tile has its own speed cut under its tab. Walls and the first layer print at the slowest one.
+- `nozzle_mm` (number, required): Nozzle diameter of the project's preset, 0.1 to 1.2.
+- `flow_ratio` (number, required): Flow ratio to print every tile at, such as 0.98. It replaces the filament's own in this file.
+- `shuffle` (integer, default `0`): Another whole number puts the speeds in other places. Print a second plate with another shuffle to tell a rough speed from a bad place.
+- `place` (string, default `"camera"`): "camera" (default) puts the tiles where the printer's own camera sees their lines best, when this server has a lens fit for the printer model. "grid" keeps a centred block.
+
+**Returns**
+
+``file`` (the new ``<name>.speed_tiles.3mf``) and ``plan`` (the new ``<name>.speed_tiles.json``: pass it to
+``rank_flow_tiles``), both with ``_<shuffle>`` in the name when it is not 0. ``tiles`` lists each ``label``,
+``mm3s``, ``speed_mm_s``, ``x``, ``y``, ``size`` and ``face``. The rest is as in ``build_flow_rate_tiles``, plus
+``flow_ratio`` and ``unit``. The filament's cap is raised over the fastest tile and its layer time
+slowdown is off, in this file only. ``{"error": ...}`` for a bad file, speed, ratio, nozzle or
+``place``, or a file that already exists.
 
 ## compare_gcode_stops
 

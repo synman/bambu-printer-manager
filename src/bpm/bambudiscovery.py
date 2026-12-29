@@ -3,12 +3,20 @@ Hosts the discovery service which provides a wrapper for reading and parsing the
 """
 
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass
 from socket import AF_INET, SOCK_DGRAM, socket
 
-from bpm.bambutools import PrinterModel, getPrinterModelBySerial, jsonSerializer
+from bpm.bambutools import (
+    LoggerName,
+    PrinterModel,
+    getPrinterModelBySerial,
+    jsonSerializer,
+)
+
+logger = logging.getLogger(LoggerName)
 
 
 @dataclass
@@ -150,26 +158,44 @@ class BambuDiscovery:
 
     def _discovery_thread(self):
         with socket(AF_INET, SOCK_DGRAM) as sock:
-            sock.bind(("", 2021))
+            try:
+                sock.bind(("", 2021))
+            except OSError as e:
+                logger.warning(
+                    "_discovery_thread - cannot listen on port 2021: %s",
+                    type(e).__name__,
+                )
+                self._running = False
+                return
             sock.settimeout(1.0)
             while self._running:
                 try:
                     data, _ = sock.recvfrom(1024)
-                    data_str = data.decode("utf-8")
                     try:
-                        item = DiscoveredPrinter.fromData(data_str)
+                        item = DiscoveredPrinter.fromData(data.decode("utf-8"))
                         if item.usn:
-                            if (
-                                item.usn not in self._discovered_printers
-                                and self._on_printer_discovered
-                            ):
-                                self._on_printer_discovered(item)
+                            if item.usn not in self._discovered_printers:
+                                logger.debug(
+                                    "_discovery_thread - new printer, model [%s]",
+                                    item.decoded_model.name,
+                                )
+                                if self._on_printer_discovered:
+                                    try:
+                                        self._on_printer_discovered(item)
+                                    except Exception as e:  # the caller's own code
+                                        logger.warning(
+                                            "_discovery_thread - on_printer_discovered failed: %s",
+                                            type(e).__name__,
+                                        )
                             self._discovered_printers[item.usn] = item
-                    except TypeError:
-                        # Skip malformed SSDP messages missing required fields
-                        pass
+                    except (TypeError, ValueError) as e:
+                        logger.debug(
+                            "_discovery_thread - dropped a malformed message of %d bytes: %s",
+                            len(data),
+                            type(e).__name__,
+                        )
                 except TimeoutError:
-                    continue
+                    continue  # no message this second; look at the stop flag again
 
 
 if __name__ == "__main__":

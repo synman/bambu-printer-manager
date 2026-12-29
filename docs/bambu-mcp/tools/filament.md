@@ -241,6 +241,11 @@ Any payload over 300 characters is returned as a gzip+base64 envelope:
 "compressed_size_bytes": int, "data": str}``. Filter to keep responses small. Error
 shape: ``{"error": "Error reading filament catalog: <exception>"}``.
 
+Incidental side effect: building the response records its size in
+\~/.bambu-mcp/response_size_tracker.json when it sets a new high-water mark, and may
+then rewrite MAX_MCP_OUTPUT_TOKENS in \~/.copilot/mcp-config.json. It does not touch
+the printer.
+
 ## load_filament
 
 **Load Filament** · write · needs `user_permission=True`

@@ -163,7 +163,8 @@ class IoTFTPSClient:
             # Tear the session down, then re-raise so the caller can handle it.
             try:
                 self.ftps_session.close()
-            except Exception:
+            except Exception as exc:
+                logger.debug("instantiate_ftps_session - closing the old session failed: %s", type(exc).__name__)
                 pass
             raise
 
@@ -240,6 +241,7 @@ class IoTFTPSClient:
         try:
             size = self.ftps_session.size(path)
         except Exception:
+            # the server refuses SIZE for a path that is not a file
             size = 0
         return size > 0
 
@@ -316,6 +318,6 @@ class IoTFTPSClient:
                     )
                 )
             except Exception:
-                logger.exception(f"Unexpected error while parsing listing row: {row}")
+                logger.exception("Unexpected error while parsing listing row: %s", row)
 
         return files

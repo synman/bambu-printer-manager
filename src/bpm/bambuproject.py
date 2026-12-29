@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from zipfile import ZipFile
 
+from bpm.bambuconfig import has_two_nozzles
 from bpm.bambutools import (
     VIRTUAL_TRAY_MAIN_ID,
     LoggerName,
@@ -153,8 +154,9 @@ class ProjectInfo:
         | `254`    | External spool, deputy (left on H2D) extruder's holder     |
         | `-1`     | Unmapped — filament not assigned to any AMS slot           |
 
-        Do not pass `254` or `255` for an external-spool print: pass `use_ams=False`
-        and let `print_3mf_file` derive the holder (see `external_spool_trays`).
+        For an external-spool print pass `use_ams=False` and let `print_3mf_file` derive
+        the holder (see `external_spool_trays`). A holder may also stand in a mixed list
+        beside AMS trays; `print_3mf_file` checks it against the plate.
 
     **`filament_extruders`** : `list[int]`
         The slicer's 1-based logical extruder per filament, at index `id - 1`, from
@@ -179,8 +181,8 @@ class ProjectInfo:
 
     **`slicer_settings`** : `dict`
         Key slicer parameters extracted from `Metadata/project_settings.config`.
-        Present only when that file exists in the `.3mf`. Falls back to empty dict
-        when the file is absent (e.g. older BambuStudio exports).
+        Every key is always present. A key the file does not carry, or a missing file,
+        reads as a hard-coded default.
 
         | Key                    | Type  | Description                                      |
         |------------------------|-------|--------------------------------------------------|
@@ -330,10 +332,18 @@ def project_metadata_dir(printer: "BambuPrinter") -> Path:
     )
 
 
+METADATA_RECORD_VERSION = 2
+"""Bumped when a cached record's contents were wrong or incomplete, so older ones are
+re-parsed. 2: `slicer_settings` holds the file's own values, not the defaults."""
+
+
 def _metadata_record_is_current(lmd: dict | None) -> bool:
-    """False for a record written before extruder assignments were kept, which must be
-    re-parsed from the `.3mf` rather than served."""
-    return "filament_extruders" in (lmd or {}).get("metadata", {})
+    """False for a record written by an older parser, which must be re-parsed from the
+    `.3mf` rather than served."""
+    record = lmd or {}
+    return record.get(
+        "record_version"
+    ) == METADATA_RECORD_VERSION and "filament_extruders" in record.get("metadata", {})
 
 
 def project_cache_name(sd_path: str) -> str:
@@ -371,12 +381,12 @@ def _sdcard_entry(
     except Exception as e:
         if not local_file:
             raise
-        logger.warning(f"get_project_info - listing failed for [{file}]: [{e}]")
+        logger.warning("get_project_info - listing failed for [%s]: [%s]", file, e)
         entry = None
 
     if entry is None and local_file:
         stat = Path(local_file).stat()
-        logger.debug(f"get_project_info - [{file}] not listed, using the uploaded copy")
+        logger.debug("get_project_info - [%s] not listed, using the uploaded copy", file)
         entry = {
             "id": file,
             "name": file[file.rindex("/") + 1 :],
@@ -422,7 +432,11 @@ def cached_project_info(
             with path.open("r") as f:
                 lmd = json.load(f)
             fid, pnum = lmd["id"], int(lmd["plate_num"])
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.debug(
+                "cached_project_info - skipped a cache metadata file that could not be read: %s",
+                type(exc).__name__,
+            )
             continue
         records.setdefault(fid, {})[pnum] = path
         names[fid] = lmd.get("name", "")
@@ -436,7 +450,7 @@ def cached_project_info(
         if len(ids) != 1:
             if len(ids) > 1:
                 logger.debug(
-                    f"cached_project_info - [{name}] is cached in {len(ids)} folders"
+                    "cached_project_info - [%s] is cached in %s folders", name, len(ids)
                 )
             continue
         plates = records[ids[0]]
@@ -449,9 +463,11 @@ def cached_project_info(
             if not _metadata_record_is_current(lmd) or not lmd.get("md5"):
                 continue  # would need a re-parse, which downloads over FTPS
         except (OSError, ValueError, KeyError) as e:
-            logger.debug(f"cached_project_info - unreadable record for [{ids[0]}]: {e}")
+            logger.debug(
+                "cached_project_info - unreadable record for [%s]: %s", ids[0], e
+            )
             continue
-        logger.info(f"cached_project_info - [{name}] found in the cache as [{ids[0]}]")
+        logger.info("cached_project_info - [%s] found in the cache as [%s]", name, ids[0])
         # The record's own md5 makes get_project_info take its cache path, which
         # validates by md5 and reads no SD card listing and downloads nothing.
         return get_project_info(
@@ -479,7 +495,11 @@ def cached_project_md5(
     try:
         with metadata.open("r") as f:
             lmd = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        logger.debug(
+            "cached_project_md5 - the cache metadata file could not be read: %s",
+            type(exc).__name__,
+        )
         return ""
 
     listed = get_3mf_entry_by_id(printer.cached_sd_card_3mf_files, file)
@@ -540,7 +560,9 @@ def job_project_info(
         index = int(index_meta.get("value"))
         if plate_num is not None and plate_num != index:
             logger.info(
-                f"job_project_info - project is plate [{index}], job is plate [{plate_num}]"
+                "job_project_info - project is plate [%s], job is plate [%s]",
+                index,
+                plate_num,
             )
             return None
 
@@ -555,7 +577,9 @@ def job_project_info(
             )
         if not matches:
             logger.info(
-                f"job_project_info - project is not this job (layers [{layers}], job [{total_layers}])"
+                "job_project_info - project is not this job (layers [%s], job [%s])",
+                layers,
+                total_layers,
             )
             return None
 
@@ -566,7 +590,7 @@ def job_project_info(
                 f"data:image/png;base64,{base64.b64encode(png).decode()}"
             )
         except FileTunnelError as e:
-            logger.warning(f"job_project_info - no thumbnail: {e}")
+            logger.warning("job_project_info - no thumbnail: %s", e)
 
     metadata["filament"] = [
         {
@@ -636,7 +660,7 @@ def get_project_info(
     | `Metadata/project_settings.config`    | *(fallback)*            | Filament type + color when slice_info is sparse          |
     | `Metadata/plate_N.gcode` header       | *(fallback)*            | Filament type + color when both above are absent         |
 
-    Metadata cached before `filament_extruders` existed is re-parsed once.
+    Metadata cached by an older parser (`METADATA_RECORD_VERSION`) is re-parsed once.
 
     `bbox_objects` entries in `map` are enriched with integer `id` values sourced
     from the `identify_id` attribute in `slice_info.config`.  These `id` values are
@@ -696,6 +720,17 @@ def get_project_info(
         if not config_text:
             return []
 
+        # Current slicers write this file as JSON; the forms below are older exports
+        try:
+            document = json.loads(config_text)
+        except ValueError:
+            # not JSON: fall through to the line parser below
+            document = None
+        if isinstance(document, dict):
+            value = document.get(key, [])
+            values = value if isinstance(value, list) else [value]
+            return [str(item) for item in values]
+
         for line in config_text.splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
@@ -739,6 +774,7 @@ def get_project_info(
                     if "CONFIG_BLOCK_END" in line or len(lines) >= 5000:
                         break
         except KeyError:
+            # this plate has no gcode in the file
             return ""
         return "".join(lines)
 
@@ -746,7 +782,7 @@ def get_project_info(
         # Derived on every return and never written to the metadata cache, because it
         # depends on the printer's live capabilities, not only on the .3mf.
         used = [int(filament["id"]) for filament in metadata.get("filament", [])]
-        if not printer.config.capabilities.has_dual_extruder:
+        if not has_two_nozzles(printer.config):
             metadata["external_spool_trays"] = [
                 VIRTUAL_TRAY_MAIN_ID if index + 1 in used else -1
                 for index in range(max(used, default=0))
@@ -759,7 +795,11 @@ def get_project_info(
                 metadata.get("physical_extruder_map", []),
                 used,
             )
-        except ValueError:
+        except ValueError as exc:
+            logger.debug(
+                "_attach_external_spool_trays - external spool trays could not be resolved: %s",
+                exc.__class__.__name__,
+            )
             metadata["external_spool_trays"] = []
 
     def _normalize_hex_color(value: str) -> str:
@@ -785,6 +825,7 @@ def get_project_info(
                 try:
                     normalized_mapping.append(str(int(item)))
                 except (TypeError, ValueError):
+                    # an entry that is not a number means no tray
                     normalized_mapping.append("-1")
             metadata["ams_mapping"] = normalized_mapping
             return
@@ -801,6 +842,7 @@ def get_project_info(
                 try:
                     max_filament_id = max(max_filament_id, int(filament.get("id", 0)))
                 except (TypeError, ValueError):
+                    # a filament with no numeric id does not count
                     continue
             mapping_size = max_filament_id if max_filament_id > 0 else len(filament_list)
 
@@ -814,6 +856,7 @@ def get_project_info(
                 try:
                     filament_id = int(filament.get("id", 0))
                 except (TypeError, ValueError):
+                    # a filament with no numeric id is skipped
                     continue
                 map_index = filament_id - 1
                 if 0 <= map_index < len(ams_mapping):
@@ -856,7 +899,9 @@ def get_project_info(
             if plate_num_match:
                 plate_num = int(plate_num_match.group(1))
             logger.debug(
-                f"get_project_info - using fallback metadata file: [{metadata.name}] plate: [{plate_num}]"
+                "get_project_info - using fallback metadata file: [%s] plate: [%s]",
+                metadata.name,
+                plate_num,
             )
 
     if metadata.exists() and not local_file:
@@ -874,11 +919,8 @@ def get_project_info(
         with metadata.open("r") as f:
             lmd = json.load(f)
 
-        # Metadata cached before extruder assignments were kept lacks these keys, so
-        # it is re-parsed once instead of serving a plate with no holder information.
-        cache_has_extruders = _metadata_record_is_current(lmd)
-
-        if cache_has_extruders and (
+        # A record an older parser wrote is re-parsed once instead of served
+        if _metadata_record_is_current(lmd) and (
             (
                 lmd
                 and "plate_num" in lmd
@@ -895,7 +937,7 @@ def get_project_info(
                 and lmd["plate_num"] == plate_num
             )
         ):
-            logger.debug(f"get_project_info - using cached 3mf metadata for [{file}]")
+            logger.debug("get_project_info - using cached 3mf metadata for [%s]", file)
 
             pi = ProjectInfo()
 
@@ -947,7 +989,9 @@ def get_project_info(
     if plate_num not in plate_nums:
         num = min(plate_nums) if plate_nums else 1
         logger.debug(
-            f"get_project_info - requested plate_num [{plate_num}] not found in 3mf metadata - defaulting to plate_num [{num}]"
+            "get_project_info - requested plate_num [%s] not found in 3mf metadata - defaulting to plate_num [%s]",
+            plate_num,
+            num,
         )
         plate_num = num
 
@@ -959,6 +1003,7 @@ def get_project_info(
             with zf.open("Metadata/project_settings.config") as f:
                 project_settings_cfg = f.read().decode("utf-8", errors="ignore")
         except KeyError:
+            # the file has no project settings
             project_settings_cfg = ""
 
         ret = None
@@ -992,7 +1037,8 @@ def get_project_info(
                         pi.metadata["map"]["bbox_objects"][idx]["id"] = int(obj_id)
                     else:
                         logger.warning(
-                            f"get_project_info - Object at index [{idx}] missing 'identify_id' attribute; skipping id assignment"
+                            "get_project_info - Object at index [%s] missing 'identify_id' attribute; skipping id assignment",
+                            idx,
                         )
                     idx += 1
 
@@ -1022,6 +1068,7 @@ def get_project_info(
                         with zf.open(f"Metadata/plate_{num}.gcode") as f:
                             plate_gcode_header = f.read().decode("utf-8", errors="ignore")
                     except KeyError:
+                        # this plate has no gcode in the file
                         plate_gcode_header = ""
 
                     gcode_types = _extract_list_from_gcode_header(
@@ -1141,7 +1188,8 @@ def get_project_info(
                     or _single("infill_density", "15%"),
                     "wall_loops": _single("wall_loops") or _single("perimeters", "2"),
                     "layer_height": _single("layer_height", "0.2"),
-                    "initial_layer_height": _single("initial_layer_height", "0.2"),
+                    "initial_layer_height": _single("initial_layer_print_height")
+                    or _single("initial_layer_height", "0.2"),
                 }
 
                 if entry is None:
@@ -1160,20 +1208,31 @@ def get_project_info(
                 md = cache_path / "metadata" / f"{filename}-{num}.json"
                 with md.open("w") as f:
                     logger.debug(
-                        f"get_project_info - caching 3mf metadata for [{file}] plate [{num}]"
+                        "get_project_info - caching 3mf metadata for [%s] plate [%s]",
+                        file,
+                        num,
                     )
-                    json.dump(asdict(pi), f, indent=4)
+                    json.dump(
+                        asdict(pi) | {"record_version": METADATA_RECORD_VERSION},
+                        f,
+                        indent=4,
+                    )
 
                 if pi.plate_num == plate_num:
                     logger.debug(
-                        f"get_project_info - set return value for [{pi.id}] plate [{pi.plate_num}]"
+                        "get_project_info - set return value for [%s] plate [%s]",
+                        pi.id,
+                        pi.plate_num,
                     )
                     ret = pi
 
             except KeyError as ke:
                 if printer.config.verbose:
                     logger.warning(
-                        f"get_project_info - Key Error for [{file}] plate [{num}] - [{ke}]"
+                        "get_project_info - Key Error for [%s] plate [%s] - [%s]",
+                        file,
+                        num,
+                        ke,
                     )
                 continue
 

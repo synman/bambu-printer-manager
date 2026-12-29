@@ -70,6 +70,28 @@ while True:
     time.sleep(1)
 ```
 
+## Logging
+
+The library writes log lines and nothing more. It adds no handler, sets no level and reads no setting, so the program that uses it decides what is shown and where.
+
+| Logger | Modules |
+|---|---|
+| `bpm` | `bambuprinter`, `bambuproject`, `bambudiscovery`, `bambustate`, `bambuconfig`, `bambutools` |
+| `bpm.ftpsclient.ftpsclient` | the FTPS client |
+
+The second is a child of the first, so one call moves them all, at any time while the program runs:
+
+```python
+import logging
+
+logging.getLogger("bpm").setLevel(logging.DEBUG)    # everything
+logging.getLogger("bpm").setLevel(logging.WARNING)  # quiet again
+```
+
+No line holds the printer's serial number or its access code. A line about a command the library builds shows that command. `send_anything` shows only the size of what it sent.
+
+`BambuConfig.verbose` is the one exception: when a program sets it, every message from the printer is written whole at `DEBUG`. Such a message can hold serial numbers, so leave it off outside a debugging session.
+
 ## Need Help?
 Open an issue [here](https://github.com/synman/bambu-printer-manager/issues).
 

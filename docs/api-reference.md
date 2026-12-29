@@ -275,6 +275,27 @@ The printer publishes no telemetry for this fan, so the commanded value is recor
 
 ---
 
+### GET /api/set_air_filtration
+
+**Swagger UI**: [`GET /api/set_air_filtration`](http://localhost:5000/api/docs#/default/set_air_filtration)
+Switch the cooling-mode filter ("Use cooling filter" in Bambu Studio) on or off. Sends `set_airduct` with `modeId` 0 and `submode` 1 or 0.
+
+**Library method**: `BambuPrinter.set_air_filtration(on)`
+
+The command carries `modeId`, so bpm refuses it unless the printer reports the switch (`capabilities.has_cooling_filter`) and is in cooling mode (`climate.airduct_mode` 0). A refusal sends nothing. The current setting is `climate.air_filtration_on`.
+
+**Parameters**:
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `state` | string | yes | none | `on` or `off`. Anything else is refused. |
+
+**Example**: `/api/set_air_filtration?state=on`
+
+**Response**: `{"status": "success"}`, or HTTP 400 `{"status": "error", "reason": "..."}` for a bad `state`, a printer without the switch or a printer not in cooling mode.
+
+---
+
 ## Print Job Control
 
 ### GET /api/print_3mf
@@ -283,7 +304,7 @@ The printer publishes no telemetry for this fan, so the commanded value is recor
 **Swagger UI**: [`GET /api/print_3mf`](http://localhost:5000/api/docs#/default/print_3mf)
 Start a 3MF print job.
 
-**Library method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse)`
+**Library method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse, nozzle_offset)`
 
 **Parameters**:
 
@@ -293,10 +314,13 @@ Start a 3MF print job.
 | `platenum` | int | no | `0` | Plate index within the `.3mf` to print (0-based). |
 | `plate` | string | **yes** | — | Plate/surface type. Must be a valid `PlateType` enum name: `AUTO`, `COOL_PLATE`, `ENG_PLATE`, `HOT_PLATE`, `TEXTURED_PLATE`, `NONE`. Omitting or supplying an invalid value causes a `500` error. |
 | `use_ams` | bool | no | `false` | Pass `true` to enable AMS filament feeding. Exact string `"true"` required. |
-| `ams_mapping` | string | no | `null` | JSON-encoded array of absolute tray IDs, one per filament slot. Values: `0–103` (4-slot AMS, `ams_id * 4 + slot_id`), `128–135` (single-slot AMS HT), `-1` (unmapped). Example: `"[0,4,-1]"`. For an external-spool print pass `use_ams=false` and leave this empty: the library derives the holder of each filament from the plate. |
-| `bl` | bool | no | `false` | Pass `true` to enable bed levelling before print. |
-| `flow` | bool | no | `false` | Pass `true` to enable flow-rate calibration before print. |
+| `ams_mapping` | string | no | `null` | JSON-encoded array of absolute tray IDs, one per filament slot. Values: `0–103` (4-slot AMS, `ams_id * 4 + slot_id`), `128–135` (single-slot AMS HT), `-1` (unmapped). Example: `"[0,4,-1]"`. `254`/`255` may stand in the list for an external spool beside AMS trays, as in `"[128,-1,-1,255]"`; on a dual-nozzle printer the holder must be the one of its filament's own nozzle. For an external-spool print pass `use_ams=false` and leave this empty: the library derives the holder of each filament from the plate. |
+| `bl` | string | no | `off` | Bed leveling before the print: `off`, `on` or `auto`. `true` and `false` still work. |
+| `flow` | string | no | `off` | Flow dynamics calibration before the print: `off`, `on` or `auto`. `true` and `false` still work. |
+| `nozzle_offset` | string | no | `auto` | Nozzle offset calibration before the print: `off`, `on` or `auto`. Only a printer with two nozzles gets it; others ignore it. |
 | `tl` | bool | no | `false` | Pass `true` to enable timelapse recording. |
+
+`auto` runs a quick check and skips the calibration when it is not needed. A2L, P2S, H2S, H2D, H2D Pro, H2C, X2D and H3C have that check for `bl` and `flow`; on other models `auto` runs the calibration. Any other value is a `400`.
 
 **Example**:
 ```
@@ -1112,7 +1136,7 @@ The `setting` value is resolved via `AMSUserSetting[setting.upper()]`. Invalid n
 
 | Name | Type | Required | Allowed values | Description |
 |------|------|----------|----------------|-------------|
-| `setting` | string | yes | `CALIBRATE_REMAIN_FLAG`, `STARTUP_READ_OPTION`, `TRAY_READ_OPTION` | Setting to modify (`AMSUserSetting` enum name). `CALIBRATE_REMAIN_FLAG` enables weight-sensor-based remaining estimation — **AMS 2 Pro only** (AMS Lite and AMS HT lack weight sensors). |
+| `setting` | string | yes | `CALIBRATE_REMAIN_FLAG`, `STARTUP_READ_OPTION`, `TRAY_READ_OPTION` | Setting to modify (`AMSUserSetting` enum name). `CALIBRATE_REMAIN_FLAG` toggles the AMS remaining-filament calibration setting. It is not weight-sensor based, and which AMS models honour it is unverified. |
 | `enabled` | bool | yes | `"true"` / other | Enable or disable the setting. |
 
 **Example**: `/api/set_ams_user_setting?setting=STARTUP_READ_OPTION&enabled=true`
@@ -1852,6 +1876,7 @@ For comprehensive documentation of all data structures, attributes, and telemetr
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.5 | 2026-12-22 | `/api/print_3mf`: `bl` and `flow` take `off`, `on` and `auto`, and the new `nozzle_offset` parameter does too. The print command now sends `vibration_cali` false, as Bambu Studio does |
 | 1.4 | 2026-09-27 | Verification pass against current source: added `filament_catalog`, `set_enhanced_cooling_fan_speed_target`, `clear_command_errors`, `ping`, `retry_project_info`, `start_ams_dryer`, `stop_ams_dryer`, and a Library-Only Methods section; corrected `/api/printer`'s single-condition check, `set_speed_level`'s actual accepted values, `trigger_printer_refresh`'s async reconnect behaviour, `set_nozzle_details`'s `nozzle_flow`/`extruder_id` parameters, `load_filament`/`unload_filament`'s `ams_id` parameter, the per-serial upload/download staging directory, `get_3mf_props_for_file`'s `plate` default and `slicer_settings` metadata key, and the `dump_data_ds.collections`/`jsonSerializer` defect; added `BAMBU_SERIAL_NUMBER` validation note |
 | 1.3 | 2026-06-10 | Full rewrite from source: corrected `build_all_data()` multi-series schema for `tool` and `fan`, fixed file-operation response bodies (all return updated SD card tree, not custom dicts), documented Socket.IO `printer_update` event, added `gcode_state_durations`, corrected `set_spool_k_factor` stub status, corrected `print_3mf` `plate` required/default behaviour, corrected `toggle_verbosity` level-toggle logic, added `NOZZLE_BLOB_DETECT`/`AIR_PRINT_DETECT` to `set_print_option`, expanded environment variables section |
 | 1.2 | 2026-03-02 | Added Detection & Safety section (buildplate, spaghetti, purgechute, nozzleclumping, airprinting detectors, refresh_nozzles); fixed dump_data_ds.collections route name |

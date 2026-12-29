@@ -6,9 +6,8 @@ It exists for one read: a member of the project the printer is running, which th
 printer serves from memory even when the job's `.3mf` sits in the internal eMMC cache
 that FTPS cannot see.  On an A1 or P1 this port is the camera, a different protocol.
 
-Wire facts are in the node-kb-mcp `bambu-tcp-6000-protocol` and
-`bambu-tcp-6000-command-reference` articles.  Only the login, the setup frame and one
-`FILE_DOWNLOAD` of `mem:/16` are sent, nothing that writes.
+Only the login, the setup frame and one `FILE_DOWNLOAD` of `mem:/16` are sent, nothing
+that writes.
 """
 
 import hashlib
@@ -90,6 +89,7 @@ class FileTunnel:
             try:
                 self._sock.close()
             except OSError:
+                # the socket is already closed
                 pass
             self._sock = None
 

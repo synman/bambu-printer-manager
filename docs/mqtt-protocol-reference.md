@@ -390,7 +390,7 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
     "bed_leveling": true,
     "flow_cali": true,
     "layer_inspect": true,
-    "vibration_cali": true
+    "vibration_cali": false
   }
 }
 ```
@@ -407,9 +407,10 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
 | `bed_type` | string | `"auto"`, `"hot_plate"`, `"textured_plate"` | Bed plate type |
 | `bed_leveling` | boolean | `true` | Auto bed leveling before print |
 | `flow_cali` | boolean | `true` | Extrusion flow calibration before print |
+| `auto_bed_leveling`, `extrude_cali_flag`, `nozzle_offset_cali` | int | `2` | The off, on and auto choices, on the models that have them. See [`print_3mf_file` fields](#print-3mf-file) |
 | `timelapse` | boolean | `false` | Capture timelapse during print |
 | `layer_inspect` | boolean | `true` | Enable layer inspection |
-| `vibration_cali` | boolean | `true` | Vibration calibration on start |
+| `vibration_cali` | boolean | `false` | Vibration calibration request. Always sent false, as Bambu Studio does. The vibration sweep in the start G-code of a stock Bambu Studio profile runs either way |
 
 **Data Dictionary Correlation**: [`active_job_info`](data-dictionary.md#bambustate), [`gcode_state`](data-dictionary.md#bambustate)
 
@@ -419,7 +420,7 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
 - `active_job_info` (all fields updated after start)
 - `gcode_state` → RUNNING
 
-**Python Method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse)`
+**Python Method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse, nozzle_offset)`
 
 **AMS Mapping Examples**:
 
@@ -1060,11 +1061,14 @@ The printer uses the resolved mapping to:
 | `url` | string | `ftp:///cache/my.3mf` | FTP URL reference to file. **A1/P1 series only**: `file:///sdcard/cache/my.3mf` instead. |
 | `subtask_name` | string | Project filename | Human-readable project name, with a trailing `.3mf`/`.gcode` stripped from `name`'s basename |
 | `bed_type` | string | `textured_plate`, `cool_plate`, `hot_plate` | Print bed surface type — `bed.name.lower()` |
-| `use_ams` | boolean | `true`, `false` | Whether to use AMS system |
-| `ams_mapping` | array of int | `[0,-1,2,-1]` | Absolute tray ID per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped). For an external-spool print (`ams_mapping` empty/omitted and `use_ams=false`) this is instead a flat array of `-1`, sized per `has_dual_extruder`: a single-element `[-1]` on a single-nozzle printer, or one `-1` per plate filament (length of the resolved external-spool-tray list) on a dual-nozzle printer — see [Load Filament / Change Filament](#load-filament-change-filament) and `print_3mf_file`'s own docstring for the full external-spool encoding. |
-| `ams_mapping2` | array of `{ams_id, slot_id}` | see above | Auto-generated from `ams_mapping` for firmware compatibility: `{"ams_id": tray_id // 4, "slot_id": tray_id % 4}` for a standard tray id, `{"ams_id": tray_id, "slot_id": 0}` for `254`/`255`/an AMS HT id, `{"ams_id": 255, "slot_id": 255}` for an unmapped (`-1`) filament. |
+| `use_ams` | boolean | `true`, `false` | Whether to use AMS system. A list whose only entries are external holders and `-1` is sent with `false`. |
+| `ams_mapping` | array of int | `[0,-1,2,-1]` | Absolute tray ID per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped). `254`/`255` may stand in a mixed list for an external spool; the flat array then holds `-1` there and `ams_mapping2` names the holder. For an external-spool print (`ams_mapping` empty/omitted and `use_ams=false`) this is instead a flat array of `-1`, sized per `has_dual_extruder`: a single-element `[-1]` on a single-nozzle printer, or one `-1` per plate filament (length of the resolved external-spool-tray list) on a dual-nozzle printer — see [Load Filament / Change Filament](#load-filament-change-filament) and `print_3mf_file`'s own docstring for the full external-spool encoding. |
+| `ams_mapping2` | array of `{ams_id, slot_id}` | see above | Auto-generated from `ams_mapping` for firmware compatibility: `{"ams_id": tray_id // 4, "slot_id": tray_id % 4}` for a standard tray id, `{"ams_id": tray_id, "slot_id": 0}` for `254`/`255`/an AMS HT id (on a single-nozzle printer every holder is `{"ams_id": 255, "slot_id": 0}`), `{"ams_id": 255, "slot_id": 255}` for an unmapped (`-1`) filament. On a dual-nozzle printer a holder must be the one of its filament's own nozzle, else `print_3mf_file` raises `ValueError`. |
 | `bed_leveling` | boolean or `0`/`1` | `true`, `false` | Enable auto bed levelling. **H2-family printers** (H2S, H2D, H2D Pro, H2C, X2D) send this — and `flow_cali`, `layer_inspect`, `vibration_cali` below — as integer `0`/`1` instead of a JSON boolean; `use_ams` and `timelapse` stay boolean on every model. |
 | `flow_cali` | boolean or `0`/`1` | `true`, `false` | Enable extrusion flow calibration |
+| `auto_bed_leveling` | int | `0`, `1`, `2` | Bed leveling choice: off, on, auto. Sent only to `AUTO_CALIBRATION_MODELS` (A2L, P2S, H2S, H2D, H2D Pro, H2C, X2D, H3C), where `bed_leveling` is then true only for on. |
+| `extrude_cali_flag` | int | `0`, `1`, `2` | Flow dynamics choice: off, on, auto. Same models, and `flow_cali` is then true only for on. |
+| `nozzle_offset_cali` | int | `0`, `1`, `2` | Nozzle offset choice: off, on, auto. Sent only to `NOZZLE_OFFSET_CALIBRATION_MODELS` (H2D, H2D Pro, H2C, X2D, H3C). |
 | `timelapse` | boolean | `true`, `false` | Enable timelapse photography |
 | `param` | string | `Metadata/plate_1.gcode` | `Metadata/plate_#.gcode` with `#` replaced by the requested plate number |
 
@@ -1072,7 +1076,7 @@ The printer uses the resolved mapping to:
 
 **AMS Mapping Correlation**: `ams_mapping` must be **resolved by the caller from the printer's currently loaded spools**, never copied from `ProjectInfo.metadata['ams_mapping']` — that field is a filament-id-shaped placeholder, not a tray assignment. See [AMS Filament/Spool Mapping Reference](#ams-filamentspool-mapping-reference) above for the full explanation and worked example.
 
-**Python Method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse)`
+**Python Method**: `BambuPrinter.print_3mf_file(name, plate, bed, use_ams, ams_mapping, bedlevel, flow, timelapse, nozzle_offset)`
 
 **Example Usage**:
 ```python

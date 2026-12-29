@@ -31,8 +31,12 @@ class BambuSpool:
     tray_info_idx: str = ""
     """The underlying index for the selected filament in Bambu Studio."""
 
-    k: float = 0.0
-    """The K-Factor to use for determining optimial linear advance (flow rate)."""
+    k: float | None = None
+    """
+    The pressure advance K-Factor. It is taken from the tray report when the printer sends
+    one there, else from the saved calibration row that `cali_idx` names. `None` means no
+    reading: the tray uses the printer's default, or the saved table has not arrived yet.
+    """
 
     bed_temp: int = 0
     """The target bed temperature to use."""
@@ -66,3 +70,6 @@ class BambuSpool:
 
     ams_id: int = -1
     """The AMS id associated with this spool. -1 represents no AMS associated with it."""
+
+    cali_idx: int = -1
+    """The saved extrusion calibration row this tray uses. -1 is the printer's default profile."""

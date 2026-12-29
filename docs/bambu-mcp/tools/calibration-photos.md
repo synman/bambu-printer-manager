@@ -2,7 +2,7 @@
 
 # Calibration Photos
 
-4 tools, defined in [`tools/calibration_photos.py`](https://github.com/synman/bambu-mcp/blob/main/tools/calibration_photos.py).
+5 tools, defined in [`tools/calibration_photos.py`](https://github.com/synman/bambu-mcp/blob/main/tools/calibration_photos.py).
 
 | Tool | Title | Access |
 |---|---|---|
@@ -10,6 +10,7 @@
 | [`compare_flow_tile_photos`](#compare_flow_tile_photos) | Compare Flow Tile Photos | read-only |
 | [`judge_flow_tiles`](#judge_flow_tiles) | Judge Flow Tiles | read-only |
 | [`judge_flow_tower`](#judge_flow_tower) | Judge Max Flow Tower | read-only |
+| [`rank_flow_tiles`](#rank_flow_tiles) | Rank Flow Tiles | read-only |
 
 ## capture_photo
 
@@ -18,29 +19,29 @@
 Average bursts from the printer's camera into still pictures, kept on the server for scoring.
 
 **WHEN to use:** you want ``judge_flow_tiles`` to score what is on the printer's plate now. The bed must
-be still. It takes 10 to 50 seconds. It sends nothing to the printer unless ``ambient_check`` is set.
+be still. It takes 10 to 60 seconds. Only ``ambient_check`` and ``clear_glare`` touch the printer: its light.
 
-**Sibling disambiguation:** ``get_snapshot`` returns one frame at once, for looking. A photo from a phone
-or any other camera needs no capture: POST it to ``/api/upload_file_to_host`` and use its file name.
+**Sibling disambiguation:** ``get_snapshot`` returns one frame at once, for looking. A photo from another
+camera needs no capture: POST it to ``/api/upload_file_to_host`` and use its file name.
 
 **Parameters**
 
 - `name` (string, required): Configured printer name (see ``get_configured_printers``).
-- `frames` (integer, default `8`): How many frames to average in each burst, 1 to 16. Default 8.
-- `bursts` (integer, default `3`): How many repeat pictures to take, 1 to 3. Default 3. ``judge_flow_tiles`` compares them, so a tile that flips between them is not called.
+- `frames` (integer, default `8`): Frames to average in each burst, 1 to 16. Default 8.
+- `bursts` (integer, default `3`): Repeat pictures to take, 1 to 3. Default 3. ``judge_flow_tiles`` compares them.
 - `ambient_check` (boolean, default `false`): Also take one picture with the light off first, to measure the other light on the plate. It switches every light node, then leaves them all as ``chamber_light`` was.
-- `user_permission` (boolean, default `false`): Needed only for ``ambient_check``, which switches the light off for a few seconds: get the user's go-ahead first.
+- `user_permission` (boolean, default `false`): Needed for both light options: get the user's go-ahead first.
+- `clear_glare` (object or string, default `""`): For tiles the lamp blows out: their tile plan's file name, or ``{label: box}`` as in ``judge_flow_tiles``. Blinks the light, keeps frames caught as it fades, and measures other light too.
 
 **Returns**
 
-``{"photo": <name to pass on>, "url": <link to the PNG>, "width", "height", "frames_averaged",
-"frames_taken", "repeats": <file names of the repeat pictures>, "still": false when a frame was dropped
-because something moved or the light changed, "blown_out": <share of the picture that is pure white>,
-"chamber_light_on": true, false, or null when the light state could not be read}``. With
-``ambient_check`` it also holds ``"dark_photo"`` and ``"ambient_share"`` (the share of the light on the
-picture that other light gives). ``"warning"`` says what is weak, such as a photo taken in the dark.
-``{"error": ...}`` when the printer has no session or camera, the camera fails, a count is out of range,
-or ``ambient_check`` has no ``user_permission``.
+``photo`` (name to pass on), ``url``, ``width``, ``height``, ``frames_averaged``, ``frames_taken``,
+``"repeats"`` (names), ``"still"`` (false when a frame was dropped for motion or a light change), ``blown_out``
+(share that is pure white), ``"chamber_light_on"`` (null when unreadable). With either light option also
+``"dark_photo"`` and ``"ambient_share"`` (share of the light that is not the lamp's). With ``clear_glare``
+also ``"glare_before"`` and ``"glare_after"`` (blown out share of the tiles), and no ``still``.
+``warning`` says what is weak. ``{"error": ...}`` for no session, camera or permission, a bad count or
+box, or too few frames caught.
 
 ## compare_flow_tile_photos
 
@@ -125,3 +126,29 @@ This tool does the sums. It does not look for the break in the photo.
 ``range_tested``, ``layers``, ``breaks`` with height and flow, ``provisional`` (every read was
 low confidence), ``mark_check`` (null without marks; ``ok`` false means fix the rows first),
 ``flow_source``, ``warnings``, ``report_url``. ``{"error": ...}`` for a bad layer, range, file or margin.
+
+## rank_flow_tiles
+
+**Rank Flow Tiles** · read-only
+
+Rank flow or speed tiles from several printer camera photos with the lamp light taken out, and build the final report.
+
+**WHEN to use:** a speed plate from ``build_flow_speed_tiles`` is printed, or ``judge_flow_tiles`` could not
+separate a planned plate. One photo's raw score follows where a tile sits under the lamps. Load the
+``flow-tile-judge`` skill first: it says how to take the photos. This tool moves nothing.
+
+**Parameters**
+
+- `photos` (array of object, required): 2 to 16 ``capture_photo`` pictures of one print, or of two plates with the same labels: ``[{"photo": <file name>, "tiles": <tile plan file name>, "bed_z": 50}, ...]``. ``bed_z`` is the bed height the picture was taken at. Leave it out for a bed that stands where the print left it.
+- `touch_pick` (string, default `""`): Label the user's fingertip found best. It outranks the photos.
+- `filament` (string, default `""`): Text for the report page.
+- `history` (array of object or null, default `null`): Earlier tests to list on the page: ``[{"test": ..., "result": ..., "decided_by": ...}, ...]``.
+
+**Returns**
+
+``scores`` per label: ``score`` (1 is the average tile, lower is smoother), ``low`` and ``high`` over all
+checks, and ``photos`` that read it. ``gap``: scores under this many times apart are a tie. ``halves``: the
+method's own error. ``smoothest`` and ``tied`` with it. For a speed plate ``clean_to``, the fastest speed
+before the first jump, and ``rough_from``, null when there is none. ``left_out`` with reasons, ``unit``,
+``warnings``, ``pick``, ``provisional`` and ``report_url``: open that page for the user.
+``{"error": ...}`` for a missing photo, a plan or bed height that does not fit, or too few readable tiles.

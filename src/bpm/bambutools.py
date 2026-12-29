@@ -296,11 +296,33 @@ class AMSUserSetting(Enum):
     TRAY_READ_OPTION = 2
 
 
-class AMSHeatingState(IntEnum):
+class _AMSInfoIntEnum(IntEnum):
+    """
+    IntEnum for `ams_info` bit fields that keeps a code it does not define.
+
+    The bit fields are wider than the codes BambuStudio names, and firmware adds
+    codes over time. A code with no member resolves to a member named
+    `UNKNOWN_<code>` that keeps the raw value, so one unrecognized field never
+    raises inside the message handler. Each code maps to one member for the life
+    of the process.
+    """
+
+    @classmethod
+    def _missing_(cls, value):
+        if not isinstance(value, int) or isinstance(value, bool):
+            return None
+        member = int.__new__(cls, value)
+        member._name_ = f"UNKNOWN_{value}"
+        member._value_ = value
+        return cls._value2member_map_.setdefault(value, member)
+
+
+class AMSHeatingState(_AMSInfoIntEnum):
     """
     AMS Drying/Heater states extracted from bits 4-7 of ams_info.
     Mapped directly from BambuStudio's DryStatus enum.
     Only supported on AMS 2 Pro (N3F) and AMS HT (N3S) models.
+       An unrecognized code resolves to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # No drying active
@@ -313,11 +335,12 @@ class AMSHeatingState(IntEnum):
     PRODUCT_TEST = 7  # Product testing mode
 
 
-class AMSDryerSubStatus(IntEnum):
+class AMSDryerSubStatus(_AMSInfoIntEnum):
     """
     AMS drying sub-status extracted from bits 22-25 of ams_info.
     Indicates the specific phase of the drying cycle.
     Mapped from BambuStudio's DrySubStatus enum.
+       An unrecognized code resolves to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # No active drying phase
@@ -426,11 +449,12 @@ def dryerRefusalMessage(reasons: list[int]) -> str:
     return "\n".join(lines)
 
 
-class AMSDryerFanStatus(IntEnum):
+class AMSDryerFanStatus(_AMSInfoIntEnum):
     """
     AMS drying fan status extracted from bits 18-21 of ams_info.
     Two independent fans (fan1: bits 18-19, fan2: bits 20-21).
     Mapped from BambuStudio's DryFanStatus enum.
+       An unrecognized code resolves to `UNKNOWN_<code>`.
     """
 
     OFF = 0  # Fan is off
@@ -696,6 +720,7 @@ def parse_nozzle_type(value: str | None) -> NozzleType:
     try:
         return NozzleType[clean.upper()]
     except (KeyError, ValueError):
+        # a name this library does not know
         return NozzleType.UNKNOWN
 
 
@@ -763,11 +788,17 @@ class PrinterModel(Enum):
     P2S = "p2s"
     H2S = "h2s"
     H2D = "h2d"
+    H2D_PRO = "h2d_pro"
+    H2C = "h2c"
+    X2D = "x2d"
+    H3C = "h3c"
+    A2L = "a2l"
 
 
 class PrinterSeries(Enum):
     """
-    Printer Series enum
+    Printer Series enum.  A model's series is the first two characters of its
+    `PrinterModel` name (see `getPrinterSeriesByModel`).
     """
 
     UNKNOWN = 0
@@ -776,6 +807,57 @@ class PrinterSeries(Enum):
     A1 = 3
     P2 = 4
     H2 = 5
+    X2 = 6
+    H3 = 7
+    A2 = 8
+
+
+class CalibrationMode(IntEnum):
+    """
+    What the printer does about one calibration before a print starts.  The value is the
+    integer Bambu Studio sends in the `project_file` command (`auto_bed_leveling`,
+    `extrude_cali_flag` and `nozzle_offset_cali`).
+
+    `True` and `False` compare equal to `ON` and `OFF`, so a caller may pass a boolean.
+    """
+
+    OFF = 0
+    """Skip it."""
+    ON = 1
+    """Always run it in full."""
+    AUTO = 2
+    """Run a quick check first, and skip the calibration when it is not needed."""
+
+
+AUTO_CALIBRATION_MODELS = frozenset(
+    {
+        PrinterModel.A2L,
+        PrinterModel.P2S,
+        PrinterModel.H2S,
+        PrinterModel.H2D,
+        PrinterModel.H2D_PRO,
+        PrinterModel.H2C,
+        PrinterModel.X2D,
+        PrinterModel.H3C,
+    }
+)
+"""Models that take `CalibrationMode.AUTO` for bed leveling and flow dynamics: Bambu Studio's
+`support_bed_leveling` 2 and `support_auto_flow_calibration` in `resources/printers/*.json`."""
+
+DUAL_NOZZLE_MODELS = frozenset(
+    {
+        PrinterModel.H2D,
+        PrinterModel.H2D_PRO,
+        PrinterModel.H2C,
+        PrinterModel.X2D,
+        PrinterModel.H3C,
+    }
+)
+"""Models with two nozzles."""
+
+NOZZLE_OFFSET_CALIBRATION_MODELS = DUAL_NOZZLE_MODELS
+"""Models that calibrate the offset between two nozzles: `support_nozzle_offset_calibration`
+in the same Bambu Studio files."""
 
 
 class PrintOption(Enum):
@@ -888,7 +970,11 @@ def decodeHMS(hms_list: list) -> list[dict]:
         try:
             attr = int(item.get("attr", 0))
             code = int(item.get("code", 0))
-        except (AttributeError, ValueError, TypeError):
+        except (AttributeError, ValueError, TypeError) as exc:
+            logger.debug(
+                "decodeHMS - skipped an HMS item that could not be read: %s",
+                type(exc).__name__,
+            )
             continue
         if attr == 0:
             continue
@@ -986,6 +1072,9 @@ def getAMSSeriesByModel(model: AMSModel) -> AMSSeries:
 def getPrinterModelBySerial(serial: str) -> PrinterModel:
     """
     Returns the Printer model enum based on the provided serial #.
+
+    The prefixes are the `sn_prefix` of each printer in Bambu Studio's
+    `resources/printers/*.json`.
     """
     mapping = {
         "00M": PrinterModel.X1C,
@@ -998,6 +1087,11 @@ def getPrinterModelBySerial(serial: str) -> PrinterModel:
         "22E": PrinterModel.P2S,
         "093": PrinterModel.H2S,
         "094": PrinterModel.H2D,
+        "239": PrinterModel.H2D_PRO,
+        "31B": PrinterModel.H2C,
+        "20P": PrinterModel.X2D,
+        "32X": PrinterModel.H3C,
+        "26A": PrinterModel.A2L,
     }
     prefix = serial[:3]
     return mapping.get(prefix, PrinterModel.UNKNOWN)
@@ -1010,7 +1104,28 @@ def getPrinterSeriesByModel(model: PrinterModel) -> PrinterSeries:
     try:
         return PrinterSeries[model.name[:2]]
     except (KeyError, AttributeError):
+        # a model with no known series
         return PrinterSeries.UNKNOWN
+
+
+def parse_calibration_mode(value: CalibrationMode | bool | int | str) -> CalibrationMode:
+    """
+    Read a calibration choice from any form a caller may hold: a `CalibrationMode`, a boolean,
+    `0`/`1`/`2`, or the text `off`/`on`/`auto` (also `false`/`true`), in any case.
+
+    Raises `ValueError` for anything else, so a typo never starts a print with another choice.
+    """
+    text = (
+        str(value.name if isinstance(value, CalibrationMode) else value).strip().lower()
+    )
+    modes = {
+        **dict.fromkeys(("off", "false", "0"), CalibrationMode.OFF),
+        **dict.fromkeys(("on", "true", "1"), CalibrationMode.ON),
+        **dict.fromkeys(("auto", "2"), CalibrationMode.AUTO),
+    }
+    if text not in modes:
+        raise ValueError(f"calibration choice must be off, on or auto, not {value!r}")
+    return modes[text]
 
 
 def parseAMSInfo(info_hex: str) -> dict:
@@ -1359,6 +1474,7 @@ def scaleFanSpeed(raw_val: Any) -> int:
         val = int(raw_val)
         return min(max(round((val / 15.0) * 100), 0), 100)
     except Exception:
+        # a missing or non-numeric speed reads as 0
         return 0
 
 
@@ -1431,6 +1547,7 @@ def jsonSerializer(obj: Any) -> Any:
             return ""
         return getattr(obj, "__dict__", str(obj))
     except Exception:
+        # no log line here: the log formatter itself may call this
         return ""
 
 
@@ -1497,7 +1614,10 @@ def cache_write(cache_dir: Path, key: str, value: Any) -> None:
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
         (cache_dir / f"{key}.json").write_text(json.dumps(value))
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "cache_write - the cache file could not be written: %s", type(exc).__name__
+        )
         pass
 
 
@@ -1520,6 +1640,7 @@ def cache_read(cache_dir: Path, key: str, default: Any = None) -> Any:
     try:
         return json.loads((cache_dir / f"{key}.json").read_text())
     except Exception:
+        # a missing or unreadable cache file reads as the default
         return default
 
 
@@ -1535,5 +1656,8 @@ def cache_delete(cache_dir: Path, key: str) -> None:
     """
     try:
         (cache_dir / f"{key}.json").unlink(missing_ok=True)
-    except Exception:
+    except Exception as exc:
+        logger.debug(
+            "cache_delete - the cache file could not be removed: %s", type(exc).__name__
+        )
         pass

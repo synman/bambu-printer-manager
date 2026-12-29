@@ -157,7 +157,8 @@ this printer, ``[{"id", "name", "label", "command"}]``; ``command`` is ``resume`
 for a button this server cannot send. The
 list holds both the active entry and the Historical-labelled ones (see Notes), and is
 empty only when the printer reports no HMS entries and print_error is 0. Filter on
-``severity != "Historical"`` (or ``is_critical``) to see only the active fault.
+``severity != "Historical"`` only to see the active faults. Do not filter on ``is_critical``: it
+drops active warnings.
 print_error is the printer's numeric print error code (0 when none). Error shape:
 ``{"error": "Printer '<name>' not connected"}``.
 

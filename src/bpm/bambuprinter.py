@@ -12,7 +12,6 @@ import ssl
 import sys
 import threading
 import time
-import traceback
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +36,7 @@ from bpm.bambucommands import (
     CHAMBER_LIGHT_TOGGLE,
     CLEAN_PRINT_ERROR_TEMPLATE,
     CLEAN_PRINT_ERROR_UIOP_TEMPLATE,
+    EXTRUSION_CALI_GET,
     EXTRUSION_CALI_SEL,
     EXTRUSION_CALI_SET,
     PAUSE_PRINT,
@@ -48,6 +48,7 @@ from bpm.bambucommands import (
     SEND_GCODE_TEMPLATE,
     SET_ACCESSORIES,
     SET_ACTIVE_TOOL,
+    SET_AIR_FILTRATION,
     SET_CHAMBER_AC_MODE,
     SET_CHAMBER_TEMP_TARGET,
     SET_NOZZLE,
@@ -56,7 +57,7 @@ from bpm.bambucommands import (
     STOP_PRINT,
     XCAM_CONTROL_SET,
 )
-from bpm.bambuconfig import BambuConfig
+from bpm.bambuconfig import BambuConfig, has_two_nozzles
 from bpm.bambuproject import (
     ActiveJobInfo,
     ProjectInfo,
@@ -71,12 +72,15 @@ from bpm.bambuproject import (
 from bpm.bambuspool import BambuSpool
 from bpm.bambustate import BambuState, NozzleFlowType
 from bpm.bambutools import (
+    AUTO_CALIBRATION_MODELS,
     HMS_ACTION_COMMAND,
+    NOZZLE_OFFSET_CALIBRATION_MODELS,
     VIRTUAL_TRAY_DEPUTY_ID,
     VIRTUAL_TRAY_MAIN_ID,
     ActiveTool,
     AMSControlCommand,
     AMSUserSetting,
+    CalibrationMode,
     DetectorSensitivity,
     HMSAction,
     LoggerName,
@@ -95,6 +99,7 @@ from bpm.bambutools import (
     jsonSerializer,
     make_cache_key,
     nozzle_type_to_telemetry,
+    parse_calibration_mode,
     parse_nozzle_type,
     parseStage,
     printer_cache_dir,
@@ -180,6 +185,11 @@ class BambuPrinter:
         self._nozzle_type = ""
         self._nozzle_diameter = 0.0
 
+        # Saved pressure advance rows from the `extrusion_cali_get` reply, by cali_idx.
+        self._extrusion_cali: dict[int, dict] = {}
+        self._extrusion_cali_requested_at = 0.0
+        self._extrusion_cali_updated_at = 0.0
+
     # region public methods
 
     def start_session(self):
@@ -210,9 +220,7 @@ class BambuPrinter:
             if self.service_state != ServiceState.PAUSED:
                 self.service_state = ServiceState.CONNECTED
                 client.subscribe(f"device/{self.config.serial_number}/report")
-                logger.debug(
-                    f"on_connect -subscribed to [device/{self.config.serial_number}/report]"
-                )
+                logger.debug("on_connect - subscribed to the report topic")
 
         def on_disconnect(client, userdata, flags, reason_code, properties):
             logger.debug("on_disconnect - session on_disconnect")
@@ -261,7 +269,9 @@ class BambuPrinter:
         except Exception as e:
             self._internalException = e
             logger.warning(
-                f"start_session - unable to connect to printer - reason: [{e}] stacktrace: [{traceback.format_exc()}]"
+                "start_session - unable to connect to printer - reason: [%s]",
+                type(e).__name__,
+                exc_info=True,
             )
             self.service_state = ServiceState.QUIT
             return
@@ -287,9 +297,7 @@ class BambuPrinter:
         """
         if self.service_state != ServiceState.PAUSED:
             self.client.unsubscribe(f"device/{self.config.serial_number}/report")
-            logger.debug(
-                f"pause_session - unsubscribed from [device/{self.config.serial_number}/report]"
-            )
+            logger.debug("pause_session - unsubscribed from the report topic")
             self.service_state = ServiceState.PAUSED
 
     def resume_session(self):
@@ -302,9 +310,7 @@ class BambuPrinter:
             and self.service_state == ServiceState.PAUSED
         ):
             self.client.subscribe(f"device/{self.config.serial_number}/report")
-            logger.debug(
-                f"resume_session - subscribed to [device/{self.config.serial_number}/report]"
-            )
+            logger.debug("resume_session - subscribed to the report topic")
             self._lastMessageTime = time.monotonic()
             self.service_state = ServiceState.CONNECTED
             return
@@ -370,20 +376,17 @@ class BambuPrinter:
         method sparingly as resorting to it indicates something is not working properly.
         """
         if self.service_state == ServiceState.CONNECTED:
-            logger.debug(
-                f"refresh - publishing ANNOUNCE_VERSION to [device/{self.config.serial_number}/request]"
-            )
+            logger.debug("refresh - publishing ANNOUNCE_VERSION")
             self.client.publish(
                 f"device/{self.config.serial_number}/request",
                 json.dumps(ANNOUNCE_VERSION),
             )
-            logger.debug(
-                f"refresh - publishing ANNOUNCE_PUSH to [device/{self.config.serial_number}/request]"
-            )
+            logger.debug("refresh - publishing ANNOUNCE_PUSH")
             self.client.publish(
                 f"device/{self.config.serial_number}/request",
                 json.dumps(ANNOUNCE_PUSH),
             )
+            self._request_extrusion_cali(force=True)
 
     def clean_print_error(self, subtask_id: str = "", print_error: int = 0):
         """
@@ -405,8 +408,9 @@ class BambuPrinter:
             json.dumps(cmd),
         )
         logger.debug(
-            f"clean_print_error - published CLEAN_PRINT_ERROR to "
-            f"[device/{self.config.serial_number}/request] subtask_id=[{subtask_id}] print_error=[{print_error}]"
+            "clean_print_error - published CLEAN_PRINT_ERROR to subtask_id=[%s] print_error=[%s]",
+            subtask_id,
+            print_error,
         )
 
     def clean_print_error_uiop(self, print_error: int = 0):
@@ -436,8 +440,8 @@ class BambuPrinter:
             json.dumps(cmd),
         )
         logger.debug(
-            f"clean_print_error_uiop - published uiop dialog-close to "
-            f"[device/{self.config.serial_number}/request] err=[{print_error:08X}]"
+            "clean_print_error_uiop - published uiop dialog-close to err=[%08X]",
+            print_error,
         )
 
     def delete_sdcard_file(self, file: str):
@@ -448,7 +452,7 @@ class BambuPrinter:
         ----------
         * file : str - the full path filename to be deleted
         """
-        logger.debug(f"delete_sdcard_file - deleting remote file: [{file}]")
+        logger.debug("delete_sdcard_file - deleting remote file: [%s]", file)
 
         with self.ftp_connection() as ftps:
             ftps.delete_file(file)
@@ -460,7 +464,7 @@ class BambuPrinter:
             metadata_dir.glob(f"{filename}-*.json") if metadata_dir.exists() else []
         ):
             cached.unlink(missing_ok=True)
-            logger.debug(f"delete_sdcard_file - removed cache entry [{cached.name}]")
+            logger.debug("delete_sdcard_file - removed cache entry [%s]", cached.name)
 
         def search_for_and_remove_file(file: str, entry: dict):
             if "children" in entry:
@@ -475,7 +479,7 @@ class BambuPrinter:
         if self._sdcard_3mf_files:
             search_for_and_remove_file(file, self._sdcard_3mf_files)
 
-        logger.debug(f"delete_sdcard_file - deleted file [{file}] from sdcard")
+        logger.debug("delete_sdcard_file - deleted file [%s] from sdcard", file)
         return self._sdcard_contents
 
     def delete_sdcard_folder(self, path: str):
@@ -486,7 +490,7 @@ class BambuPrinter:
         ----------
         * path : str - the full path to folder to be deleted
         """
-        logger.debug(f"delete_sdcard_folder - deleting remote folder: [{path}]")
+        logger.debug("delete_sdcard_folder - deleting remote folder: [%s]", path)
 
         def delete_all_contents(ftps: IoTFTPSClient, path: str):
             fs = ftps.list_files_ex(path)
@@ -508,7 +512,7 @@ class BambuPrinter:
             for cached in metadata_dir.glob(f"{prefix}-*.json"):
                 cached.unlink(missing_ok=True)
                 logger.debug(
-                    f"delete_sdcard_folder - removed cache entry [{cached.name}]"
+                    "delete_sdcard_folder - removed cache entry [%s]", cached.name
                 )
 
         def search_for_and_remove_folder(path: str, entry: dict):
@@ -537,7 +541,7 @@ class BambuPrinter:
         * dest : str - the full path filename on the host to store the downloaded file
         """
         logger.debug(
-            f"download_sdcard_file - downloading file src: [{src}] dest: [{dest}]"
+            "download_sdcard_file - downloading file src: [%s] dest: [%s]", src, dest
         )
         with self.ftp_connection() as ftps:
             ftps.download_file(src, dest)
@@ -609,7 +613,7 @@ class BambuPrinter:
     #         f"device/{self.config.serial_number}/request", json.dumps(cmd)
     #     )
     #     logger.debug(
-    #         f"set_active_tool - published SET_AMS_TO_EXTRUDER_BINDING to [device/{self.config.serial_number}/request] command: [{cmd}]"
+    #         f"set_active_tool - published SET_AMS_TO_EXTRUDER_BINDING command: [{cmd}]"
     #     )
 
     def get_sdcard_3mf_files(self):
@@ -706,7 +710,9 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(msg)
         )
         logger.debug(
-            f"load_filament - published AMS_CHANGE_FILAMENT to [device/{self.config.serial_number}/request] - target: [{msg['print']['target']}], bambu_msg: [{msg}]"
+            "load_filament - published AMS_CHANGE_FILAMENT - target: [%s], bambu_msg: [%s]",
+            msg["print"]["target"],
+            msg,
         )
 
     def make_sdcard_directory(self, dir: str):
@@ -717,7 +723,7 @@ class BambuPrinter:
         ----------
         * dir : str - the full path directory name to be created
         """
-        logger.debug(f"make_sdcard_directory - creating remote directory [{dir}]")
+        logger.debug("make_sdcard_directory - creating remote directory [%s]", dir)
         with self.ftp_connection() as ftps:
             ftps.mkdir(dir)
         return self.get_sdcard_contents()
@@ -730,9 +736,10 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request",
             json.dumps(PAUSE_PRINT),
         )
-        logger.debug(
-            f"pause_printing - published PAUSE_PRINT to [device/{self.config.serial_number}/request]"
-        )
+        logger.debug("pause_printing - published PAUSE_PRINT")
+
+    # External spool holders in `ams_mapping`: 254 deputy (left), 255 main (right).
+    _EXTERNAL_HOLDERS = (VIRTUAL_TRAY_DEPUTY_ID, VIRTUAL_TRAY_MAIN_ID)
 
     def print_3mf_file(
         self,
@@ -741,9 +748,10 @@ class BambuPrinter:
         bed: PlateType,
         use_ams: bool,
         ams_mapping: str | None = "",
-        bedlevel: bool | None = True,
-        flow: bool | None = True,
+        bedlevel: CalibrationMode | bool | None = True,
+        flow: CalibrationMode | bool | None = True,
         timelapse: bool | None = False,
+        nozzle_offset: CalibrationMode | bool = CalibrationMode.AUTO,
     ):
         """
         Submits a request to print a `.3mf` file already stored on the printer's SD card.
@@ -765,7 +773,8 @@ class BambuPrinter:
         * use_ams : bool - `True` to route filament through the AMS; `False` to print
             from the external spool.  For an external-spool print, leave `ams_mapping`
             empty — `bpm` auto-encodes the firmware-required external mapping (see
-            "External spool" below).
+            "External spool" below). A list of holders only is sent with `use_ams`
+            false, whatever is passed here.
         * ams_mapping : Optional[str] = `""` - JSON array string indexed by filament
             id (index 0 = filament 1) holding each filament's absolute AMS tray ID,
             `-1` for an unused id.  Resolved from the loaded spools (see above);
@@ -773,9 +782,21 @@ class BambuPrinter:
             `ams_mapping2` (per-filament `{"ams_id": int, "slot_id": int}` dicts) is
             auto-generated from this value for firmware compatibility.
             Pass `""` or `None` with `use_ams=False` for an external-spool print.
-        * bedlevel : Optional[bool] = `True` - Auto-level the bed before printing.
-        * flow : Optional[bool] = `True` - Run extrusion flow calibration before printing.
+            `254` or `255` may stand in the list for an external spool. The flat list
+            then holds `-1` there, and `ams_mapping2` names the holder.
+        * bedlevel : CalibrationMode | bool = `True` - Level the bed before printing.
+        * flow : CalibrationMode | bool = `True` - Run flow dynamics calibration before printing.
         * timelapse : Optional[bool] = `False` - Record a timelapse during printing.
+        * nozzle_offset : CalibrationMode | bool = `CalibrationMode.AUTO` - Measure the offset
+            between the two nozzles before printing.  Not sent to a model outside
+            `NOZZLE_OFFSET_CALIBRATION_MODELS`.  Pass `CalibrationMode.OFF` to keep the values
+            of a high-precision nozzle offset calibration run from the printer's screen.
+
+        The three calibrations take `CalibrationMode.OFF`, `ON` or `AUTO` (a quick check that
+        skips the calibration when it is not needed); `True` is `ON` and `False` or `None` is
+        `OFF`.  `bedlevel` and `flow` accept `AUTO` only on `AUTO_CALIBRATION_MODELS`; another
+        model has no such check, so `AUTO` runs the calibration there.  A value that is none of
+        these raises `ValueError` and nothing is sent.
 
         The command carries the file's `md5` when `bpm` has its metadata cached (see
         `cached_project_md5`), and `""` otherwise.  The printer echoes it, so the job
@@ -795,7 +816,7 @@ class BambuPrinter:
         |---------------------------------|-----------------------------|---------|
         | Standard 4-slot (AMS 2 / LITE / N3F) | `ams_id * 4 + slot_id` | 0–103   |
         | Single-slot (N3S / AMS HT)      | `ams_id` (starts at 128)    | 128–135 |
-        | External spool                  | do not pass — see below     | —       |
+        | External spool                  | `254` left, `255` right — see below | —       |
         | Unmapped / no AMS               | `-1`                        | —       |
 
         | ams_mapping    | Meaning                                            |
@@ -805,6 +826,7 @@ class BambuPrinter:
         | `"[0,-1,5]"`   | 3 filaments → AMS 0 slot 0, unmapped, AMS 1 slot 1 |
         | `"[0,1,2,3]"`  | 4 filaments → all 4 slots of AMS 0                 |
         | `"[0,4,128]"`  | 3 filaments → AMS 0 slot 0, AMS 1 slot 0, AMS HT   |
+        | `"[128,-1,-1,255]"` | 4 filaments → AMS HT, unused, unused, right holder (dual-nozzle) |
 
         The array is generated by the slicer (BambuStudio / OrcaSlicer) via
         color-distance matching and stored in `Metadata/slice_info.config` inside
@@ -818,15 +840,21 @@ class BambuPrinter:
         To print from an external spool pass `use_ams=False` and leave `ams_mapping`
         empty.  `bpm` builds the rest, so callers never handle tray ids for it.
 
+        A list may also name a holder, `254` or `255`, beside AMS trays, as BambuStudio
+        does for a mixed job. The flat `ams_mapping` then holds `-1` there, and
+        `ams_mapping2` names the holder. On a printer with two nozzles the holder must be
+        the one of that filament's own nozzle, or `ValueError` is raised and nothing is
+        sent. A list of holders only is sent with `use_ams` false. The empty list with
+        `use_ams=False` still lets `bpm` derive everything.
+
         The slicer-file `254` external-spool encoding is not used in the runtime
         `project_file` command.  The reporter of issue #55 found that current firmware
         raises HMS `07FF_8012` "Failed to get AMS mapping table" for a raw `254`/`255`
         (or an omitted) flat `ams_mapping`; that has not been reproduced here.  What
         BambuStudio sends, and what `bpm` sends, is a flat `ams_mapping` of `-1` per
         filament with the external feed named only in `ams_mapping2`.  This is
-        selected from `has_dual_extruder` (telemetry-derived, so a call made before
-        the printer's first status report takes the single-nozzle branch), not the
-        serial or firmware family.
+        selected by `has_two_nozzles`: the printer's telemetry, or its model when no
+        status report has arrived yet.
 
         * Single-nozzle printers (everything else, including the single-nozzle H2S)
           send `ams_mapping=[-1]` and `ams_mapping2=[{"ams_id": 255, "slot_id": 0}]`.
@@ -848,11 +876,21 @@ class BambuPrinter:
 
         H2-family field typing
         ----------------------
-        H2-family firmware (`PrinterSeries.H2`: H2S, H2D, H2D Pro, H2C, X2D) expects
+        H2-family firmware (`PrinterSeries.H2`: H2S, H2D, H2D Pro, H2C, and
+        `PrinterSeries.X2`: X2D) expects
         `bed_leveling`, `flow_cali`, `layer_inspect`, and `vibration_cali` as integer
         `0`/`1`; other families accept JSON booleans.  `use_ams` and `timelapse`
         remain booleans on all models.
+
+        `AUTO_CALIBRATION_MODELS` also get the three-way choice in `auto_bed_leveling` and
+        `extrude_cali_flag`.  As Bambu Studio does, `bed_leveling` and `flow_cali` are then
+        true only for `ON`.
         """
+        bedlevel, flow, nozzle_offset = (
+            parse_calibration_mode(False if mode is None else mode)
+            for mode in (bedlevel, flow, nozzle_offset)
+        )
+        model = self.config.printer_model
         _3mf_file = f"{name}"
         _plate_num = int(plate)
 
@@ -872,8 +910,10 @@ class BambuPrinter:
 
         cmd["print"]["file"] = _3mf_file
 
+        # The printers Bambu Studio gives `ftp_folder` "sdcard/": A1, A1 mini, A2L, P1P, P1S
         if getPrinterSeriesByModel(self.config.printer_model) in (
             PrinterSeries.A1,
+            PrinterSeries.A2,
             PrinterSeries.P1,
         ):
             cmd["print"]["url"] = f"file:///sdcard{_3mf_file}"
@@ -908,12 +948,35 @@ class BambuPrinter:
         # See: https://github.com/bambulab/BambuStudio/blob/main/src/slic3r/GUI/DeviceCore/DevMapping.cpp
         if ams_mapping and len(ams_mapping) > 0:
             parsed_ams_mapping = [int(x) for x in json.loads(ams_mapping)]
+            two_nozzles = has_two_nozzles(self.config)
+            if not two_nozzles:
+                # A single-nozzle printer has one holder, 255, whichever the list names.
+                parsed_ams_mapping = [
+                    VIRTUAL_TRAY_MAIN_ID if t == VIRTUAL_TRAY_DEPUTY_ID else t
+                    for t in parsed_ams_mapping
+                ]
+            holders = [t for t in parsed_ams_mapping if t in self._EXTERNAL_HOLDERS]
+            if holders:
+                # An external holder is sent as BambuStudio sends it: `-1` in the flat
+                # list, the holder itself in `ams_mapping2`. A list of holders only
+                # prints without the AMS.
+                if two_nozzles:
+                    trays = self._resolve_external_spool_trays(_3mf_file, _plate_num)
+                    self._check_holders_match(parsed_ams_mapping, trays)
+                self._warn_shared_external_spool(holders, _3mf_file, _plate_num)
+                if all(
+                    t == -1 or t in self._EXTERNAL_HOLDERS for t in parsed_ams_mapping
+                ):
+                    cmd["print"]["use_ams"] = False
+
             parsed_ams_mapping2 = []
             for tray_id in parsed_ams_mapping:
                 ams_id, slot_id = decode_ams_mapping_entry(tray_id)
                 parsed_ams_mapping2.append({"ams_id": ams_id, "slot_id": slot_id})
 
-            cmd["print"]["ams_mapping"] = parsed_ams_mapping
+            cmd["print"]["ams_mapping"] = [
+                -1 if t in self._EXTERNAL_HOLDERS else t for t in parsed_ams_mapping
+            ]
             cmd["print"]["ams_mapping2"] = parsed_ams_mapping2
         elif not use_ams:
             # External spool / no-AMS print. The #55 reporter saw HMS 07FF_8012
@@ -921,14 +984,16 @@ class BambuPrinter:
             # mapping (not reproduced here). BambuStudio's runtime project_file command
             # differs from the slicer-file encoding: the flat array is -1 per filament,
             # and the external feed is named only in `ams_mapping2` via `ams_id`.
-            # Drive the split off has_dual_extruder (telemetry-derived), not the
-            # serial / firmware family: H2S shares the H2 series with H2D but is
-            # single-nozzle, and future dual models may not yet be enumerated.
-            if self.config.capabilities.has_dual_extruder:
+            # Not the firmware family: H2S shares the H2 series with H2D but is
+            # single-nozzle.
+            if has_two_nozzles(self.config):
                 # A dual-nozzle plate names the holder of each filament's own
                 # extruder, in arrays sized to the plate's filament count, exactly
                 # as BambuStudio sends them (255 right/main, 254 left/deputy).
                 trays = self._resolve_external_spool_trays(_3mf_file, _plate_num)
+                self._warn_shared_external_spool(
+                    [tray for tray in trays if tray != -1], _3mf_file, _plate_num
+                )
                 cmd["print"]["ams_mapping"] = [-1] * len(trays)
                 cmd["print"]["ams_mapping2"] = [
                     {"ams_id": tray, "slot_id": 0}
@@ -942,14 +1007,25 @@ class BambuPrinter:
                     {"ams_id": VIRTUAL_TRAY_MAIN_ID, "slot_id": 0}
                 ]
 
-        cmd["print"]["bed_leveling"] = bedlevel
-        cmd["print"]["flow_cali"] = flow
+        if model in AUTO_CALIBRATION_MODELS:
+            cmd["print"]["bed_leveling"] = bedlevel == CalibrationMode.ON
+            cmd["print"]["flow_cali"] = flow == CalibrationMode.ON
+            cmd["print"]["auto_bed_leveling"] = int(bedlevel)
+            cmd["print"]["extrude_cali_flag"] = int(flow)
+        else:
+            cmd["print"]["bed_leveling"] = bedlevel != CalibrationMode.OFF
+            cmd["print"]["flow_cali"] = flow != CalibrationMode.OFF
+        if model in NOZZLE_OFFSET_CALIBRATION_MODELS:
+            cmd["print"]["nozzle_offset_cali"] = int(nozzle_offset)
         cmd["print"]["timelapse"] = timelapse
 
         # H2-family firmware (H2D, H2D Pro, H2C, X2D, and single-nozzle H2S) expects
         # the calibration/inspection flags as integer 0/1, not JSON booleans; other
         # families accept booleans. use_ams and timelapse stay boolean on all models.
-        if getPrinterSeriesByModel(self.config.printer_model) == PrinterSeries.H2:
+        if getPrinterSeriesByModel(self.config.printer_model) in (
+            PrinterSeries.H2,
+            PrinterSeries.X2,
+        ):
             for _field in (
                 "bed_leveling",
                 "flow_cali",
@@ -961,9 +1037,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"print_3mf_file - published PRINT_3MF_FILE to [device/{self.config.serial_number}/request] print_command: [{cmd}]"
-        )
+        logger.debug("print_3mf_file - published PRINT_3MF_FILE print_command: [%s]", cmd)
 
     def refresh_nozzles(self):
         """
@@ -975,9 +1049,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"refresh_nozzles - published REFRESH_NOZZLE to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
-        )
+        logger.debug("refresh_nozzles - published REFRESH_NOZZLE bambu_msg: [%s]", cmd)
 
     def refresh_spool_rfid(self, slot_id: int, ams_id: int = 0):
         """
@@ -998,9 +1070,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"refresh_spool_rfid - published AMS_GET_RFID to [device/{self.config.serial_number}/request] command: [{cmd}]"
-        )
+        logger.debug("refresh_spool_rfid - published AMS_GET_RFID command: [%s]", cmd)
 
     def rename_printer(self, new_name: str):
         """
@@ -1012,9 +1082,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"rename_printerq - published RENAME_PRINTER to [device/{self.config.serial_number}/request] command: [{cmd}]"
-        )
+        logger.debug("rename_printerq - published RENAME_PRINTER command: [%s]", cmd)
 
     def rename_sdcard_file(self, src: str, dest: str):
         """
@@ -1025,7 +1093,7 @@ class BambuPrinter:
         * src : str - the full path name to be renamed
         * dest : str - the full path name to be renamed to
         """
-        logger.debug(f"rename_sdcard_file - renaming printer file [{src}] to [{dest}]")
+        logger.debug("rename_sdcard_file - renaming printer file [%s] to [%s]", src, dest)
         with self.ftp_connection() as ftps:
             ftps.move_file(src, dest)
         return self.get_sdcard_contents()
@@ -1038,9 +1106,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request",
             json.dumps(RESUME_PRINT),
         )
-        logger.debug(
-            f"resume_printing - published RESUME_PRINT to [device/{self.config.serial_number}/request]"
-        )
+        logger.debug("resume_printing - published RESUME_PRINT")
 
     def sdcard_file_exists(self, path: str) -> bool:
         """
@@ -1050,9 +1116,141 @@ class BambuPrinter:
         ----------
         * path : str - the full path name to check
         """
-        logger.debug(f"sdcard_file_exists - checking if printer file [{path}] exists")
+        logger.debug("sdcard_file_exists - checking if printer file [%s] exists", path)
         with self.ftp_connection() as ftps:
             return ftps.fexists(path)
+
+    def read_extrusion_calibrations(self, timeout: float = 5.0) -> list[dict]:
+        """
+        Reads the printer's saved pressure advance (K) table. Sends the read-only
+        `extrusion_cali_get` query and waits for the reply. Changes nothing on the printer.
+
+        Parameters
+        ----------
+        timeout : float - seconds to wait for the reply, defaults to 5.0
+
+        Returns
+        -------
+        The saved rows as the printer reports them, ordered by `cali_idx`. Each row has
+        `cali_idx`, `extruder_id`, `filament_id`, `k_value`, `name`, `nozzle_diameter` and
+        `nozzle_id`. An empty list means the printer has no saved rows.
+
+        Raises
+        ------
+        ConnectionError when the session is not connected or no nozzle size is known yet.
+        TimeoutError when the printer does not answer in time.
+        """
+        if self.service_state != ServiceState.CONNECTED:
+            raise ConnectionError("printer session is not connected")
+        if not self._extrusion_cali_diameters():
+            raise ConnectionError("nozzle size is not known yet")
+        asked_at = time.monotonic()
+        self._request_extrusion_cali(force=True)
+        deadline = asked_at + timeout
+        while self._extrusion_cali_updated_at < asked_at:
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"no extrusion_cali_get reply within {timeout:g} seconds"
+                )
+            time.sleep(0.05)
+        return [
+            copy.deepcopy(self._extrusion_cali[i]) for i in sorted(self._extrusion_cali)
+        ]
+
+    def _extrusion_cali_diameters(self) -> list[str]:
+        """Nozzle sizes to ask the saved K table for, as the printer spells them ("0.6")."""
+        sizes = [e.nozzle.diameter_mm for e in self._printer_state.extruders]
+        sizes.append(self._nozzle_diameter)
+        found: list[str] = []
+        for size in sizes:
+            try:
+                value = float(size)
+            except (TypeError, ValueError):
+                # a size that is not a number is not a nozzle diameter
+                continue
+            text = f"{value:.1f}"
+            if value > 0 and text not in found:
+                found.append(text)
+        return found
+
+    def _request_extrusion_cali(self, force: bool = False):
+        """
+        Asks the printer for its saved pressure advance (K) rows. A read: the printer answers
+        with `extrusion_cali_get` and changes nothing. Sent at most once per 30 seconds
+        unless forced, and only while connected with a known nozzle size.
+        """
+        if self.service_state != ServiceState.CONNECTED:
+            return
+        now = time.monotonic()
+        if (
+            not force
+            and self._extrusion_cali_requested_at
+            and now - self._extrusion_cali_requested_at < 30.0
+        ):
+            return
+        diameters = self._extrusion_cali_diameters()
+        if not diameters:
+            return
+        self._extrusion_cali_requested_at = now
+        for diameter in diameters:
+            cmd = copy.deepcopy(EXTRUSION_CALI_GET)
+            cmd["print"]["nozzle_diameter"] = diameter
+            self.client.publish(
+                f"device/{self.config.serial_number}/request", json.dumps(cmd)
+            )
+            logger.debug(
+                "_request_extrusion_cali - published EXTRUSION_CALI_GET cmd: [%s]", cmd
+            )
+
+    def _tray_k(self, tray: dict) -> float | None:
+        """K for one tray: its own `k` when reported, else its saved row, else None."""
+        try:
+            if "k" in tray:
+                return float(tray["k"])
+            row = self._extrusion_cali.get(int(tray.get("cali_idx", -1)))
+            return float(row["k_value"]) if row else None
+        except (TypeError, ValueError, KeyError):
+            # a tray with no usable K value has none
+            return None
+
+    def _on_extrusion_cali(self, status: dict):
+        """Keeps an `extrusion_cali_get` reply and fills K on the spools that use its rows."""
+        diameter = str(status.get("nozzle_diameter", ""))
+        rows = {
+            idx: row
+            for idx, row in self._extrusion_cali.items()
+            if str(row.get("nozzle_diameter", "")) != diameter
+        }
+        for row in status.get("filaments") or []:
+            try:
+                rows[int(row["cali_idx"])] = row
+            except (TypeError, ValueError, KeyError) as exc:
+                logger.debug(
+                    "_on_extrusion_cali - skipped a calibration row that could not be read: %s",
+                    type(exc).__name__,
+                )
+                continue
+        self._extrusion_cali = rows
+        self._extrusion_cali_updated_at = time.monotonic()
+        for spool in self._printer_state.spools:
+            row = rows.get(spool.cali_idx)
+            if row is not None:
+                try:
+                    spool.k = float(row["k_value"])
+                except (TypeError, ValueError, KeyError) as exc:
+                    logger.debug(
+                        "_on_extrusion_cali - a calibration row held no usable k_value: %s",
+                        type(exc).__name__,
+                    )
+                    pass
+
+    def _sync_extrusion_cali(self):
+        """Asks for the saved K table when a spool names a row that has not been read."""
+        if any(
+            s.cali_idx >= 0 and s.cali_idx not in self._extrusion_cali
+            for s in self._printer_state.spools
+        ):
+            self._request_extrusion_cali()
 
     def select_extrusion_calibration_profile(self, tray_id: int, cali_idx: int = -1):
         """
@@ -1080,7 +1278,8 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"select_extrusion_calibration_profile - published EXTRUSION_CALI_SEL to [device/{self.config.serial_number}/request] cmd: [{cmd}]"
+            "select_extrusion_calibration_profile - published EXTRUSION_CALI_SEL cmd: [%s]",
+            cmd,
         )
 
     def send_ams_control_command(
@@ -1107,9 +1306,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"send_ams_control_commandpublished AMS_CONTROL to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
-        )
+        logger.debug("send_ams_control_commandpublished AMS_CONTROL bambu_msg: [%s]", cmd)
 
         # trigger resume print for good measure
         if ams_control_cmd == AMSControlCommand.RESUME and resume_print:
@@ -1161,7 +1358,7 @@ class BambuPrinter:
             json.dumps(json.loads(anything)),
         )
         logger.debug(
-            f"send_anything - published message to [device/{self.config.serial_number}/request] message: [{anything}]"
+            "send_anything - published a message of %d characters", len(anything)
         )
 
     def send_gcode(self, gcode: str):
@@ -1182,9 +1379,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"send_gcode - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] gcode: [{gcode}]"
-        )
+        logger.debug("send_gcode - published SEND_GCODE_TEMPLATE gcode: [%s]", gcode)
 
     def set_active_tool(self, id: int):
         """
@@ -1203,9 +1398,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"set_active_tool - published SET_ACTIVE_TOOL to [device/{self.config.serial_number}/request] command: [{cmd}]"
-        )
+        logger.debug("set_active_tool - published SET_ACTIVE_TOOL command: [%s]", cmd)
 
     def set_airprinting_detector(
         self, enabled: bool, sensitivity: DetectorSensitivity = DetectorSensitivity.MEDIUM
@@ -1237,7 +1430,7 @@ class BambuPrinter:
         self.config.airprinting_detector_sensitivity = sensitivity.value
 
         logger.debug(
-            f"set_airprinting_detector - published XCAM_CONTROL_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_airprinting_detector - published XCAM_CONTROL_SET bambu_msg: [%s]", cmd
         )
 
     def set_ams_user_setting(
@@ -1282,7 +1475,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"set_ams_user_setting - published AMS_USER_SETTING to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_ams_user_setting - published AMS_USER_SETTING bambu_msg: [%s]", cmd
         )
 
     def set_aux_fan_speed_target_percent(self, value: int):
@@ -1303,7 +1496,8 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_aux_fan_speed_target_percent - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_aux_fan_speed_target_percent - published SEND_GCODE_TEMPLATE command: [%s]",
+            gcode,
         )
         # self._fan_speed_target_time = round(time.time())
 
@@ -1323,7 +1517,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_bed_temp_target - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_bed_temp_target - published SEND_GCODE_TEMPLATE command: [%s]", gcode
         )
         self._bed_temp_target_time = round(time.time())
 
@@ -1351,7 +1545,8 @@ class BambuPrinter:
         self.config.buildplate_marker_detector = enabled
 
         logger.debug(
-            f"set_buildplate_marker_detector - published XCAM_CONTROL_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_buildplate_marker_detector - published XCAM_CONTROL_SET bambu_msg: [%s]",
+            cmd,
         )
 
     def set_chamber_temp(self, value: float):
@@ -1396,7 +1591,8 @@ class BambuPrinter:
                 f"device/{self.config.serial_number}/request", json.dumps(cmd)
             )
             logger.debug(
-                f"set_chamber_temp_target - published SET_CHAMBER_TEMP_TARGET to [device/{self.config.serial_number}/request] command: [{cmd}]"
+                "set_chamber_temp_target - published SET_CHAMBER_TEMP_TARGET command: [%s]",
+                cmd,
             )
 
             cmd = copy.deepcopy(SET_CHAMBER_AC_MODE)
@@ -1409,11 +1605,53 @@ class BambuPrinter:
                 f"device/{self.config.serial_number}/request", json.dumps(cmd)
             )
             logger.debug(
-                f"set_chamber_temp_target - published SET_CHAMBER_AC_MODE to [device/{self.config.serial_number}/request] command: [{cmd}]"
+                "set_chamber_temp_target - published SET_CHAMBER_AC_MODE command: [%s]",
+                cmd,
             )
 
         self._printer_state.climate.chamber_temp_target = value
         self._chamber_temp_target_time = round(time.time())
+
+    def set_air_filtration(self, on: bool) -> bool:
+        """
+        switch the cooling-mode filter ("Use cooling filter") on or off
+
+        Sends `set_airduct` with `modeId` 0 and `submode` 1 (on) or 0 (off), the
+        command Bambu Studio's Filter switch sends. The command carries `modeId`,
+        so it would also move a printer that is in heating mode over to cooling
+        mode; it is therefore refused unless the printer reports cooling mode.
+
+        Parameters
+        ----------
+        * on : bool - True turns the filter on, False turns it off.
+
+        Returns
+        -------
+        True when the command was published. False, with nothing sent, when the
+        printer does not report the switch (`capabilities.has_cooling_filter`)
+        or is not in cooling mode (`climate.airduct_mode` 0).
+        """
+        if not self.config.capabilities.has_cooling_filter:
+            logger.warning(
+                "set_air_filtration - refused, printer reports no cooling filter switch"
+            )
+            return False
+        if self._printer_state.climate.airduct_mode != 0:
+            logger.warning(
+                "set_air_filtration - refused, printer is not in cooling mode (airduct_mode [%s])",
+                self._printer_state.climate.airduct_mode,
+            )
+            return False
+
+        cmd = copy.deepcopy(SET_AIR_FILTRATION)
+        cmd["print"]["submode"] = 1 if on else 0
+        self.client.publish(
+            f"device/{self.config.serial_number}/request", json.dumps(cmd)
+        )
+        logger.debug(
+            "set_air_filtration - published SET_AIR_FILTRATION command: [%s]", cmd
+        )
+        return True
 
     def set_enhanced_cooling_fan_speed_target_percent(self, value: int):
         """
@@ -1441,7 +1679,8 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_enhanced_cooling_fan_speed_target_percent - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_enhanced_cooling_fan_speed_target_percent - published SEND_GCODE_TEMPLATE command: [%s]",
+            gcode,
         )
 
     def set_exhaust_fan_speed_target_percent(self, value: int):
@@ -1464,7 +1703,8 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_exhaust_fan_speed_target_percent - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_exhaust_fan_speed_target_percent - published SEND_GCODE_TEMPLATE command: [%s]",
+            gcode,
         )
         # self._fan_speed_target_time = round(time.time())
 
@@ -1504,7 +1744,7 @@ class BambuPrinter:
                 f"device/{self.config.serial_number}/request", json.dumps(cmd)
             )
             logger.debug(
-                f"set_nozzle_details - published SET_ACCESSORIES to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+                "set_nozzle_details - published SET_ACCESSORIES bambu_msg: [%s]", cmd
             )
         else:
             cmd = copy.deepcopy(SET_NOZZLE)
@@ -1519,9 +1759,7 @@ class BambuPrinter:
             self.client.publish(
                 f"device/{self.config.serial_number}/request", json.dumps(cmd)
             )
-            logger.debug(
-                f"set_nozzle_details - published SET_NOZZLE to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
-            )
+            logger.debug("set_nozzle_details - published SET_NOZZLE bambu_msg: [%s]", cmd)
 
     def set_nozzle_temp_target(self, value: int, tool_num: int = -1):
         """
@@ -1542,7 +1780,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_nozzle_temp_target - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_nozzle_temp_target - published SEND_GCODE_TEMPLATE command: [%s]", gcode
         )
         self._tool_temp_target_time = round(time.time())
 
@@ -1576,7 +1814,8 @@ class BambuPrinter:
         self.config.nozzleclumping_detector_sensitivity = sensitivity.value
 
         logger.debug(
-            f"set_nozzleclumping_detector - published XCAM_CONTROL_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_nozzleclumping_detector - published XCAM_CONTROL_SET bambu_msg: [%s]",
+            cmd,
         )
 
     def set_part_cooling_fan_speed_target_percent(self, value: int):
@@ -1597,7 +1836,8 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(gcode)
         )
         logger.debug(
-            f"set_part_cooling_fan_speed_target_percent - published SEND_GCODE_TEMPLATE to [device/{self.config.serial_number}/request] command: [{gcode}]"
+            "set_part_cooling_fan_speed_target_percent - published SEND_GCODE_TEMPLATE command: [%s]",
+            gcode,
         )
         self._fan_speed_target_time = round(time.time())
 
@@ -1634,7 +1874,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"set_print_option - published PRINT_OPTION_COMMAND to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_print_option - published PRINT_OPTION_COMMAND bambu_msg: [%s]", cmd
         )
 
     def set_purgechutepileup_detector(
@@ -1667,7 +1907,8 @@ class BambuPrinter:
         self.config.purgechutepileup_detector_sensitivity = sensitivity.value
 
         logger.debug(
-            f"set_purgechutepileup_detector - published XCAM_CONTROL_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_purgechutepileup_detector - published XCAM_CONTROL_SET bambu_msg: [%s]",
+            cmd,
         )
 
     def set_spaghetti_detector(
@@ -1700,7 +1941,7 @@ class BambuPrinter:
         self.config.spaghetti_detector_sensitivity = sensitivity.value
 
         logger.debug(
-            f"set_spaghetti_detector - published XCAM_CONTROL_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_spaghetti_detector - published XCAM_CONTROL_SET bambu_msg: [%s]", cmd
         )
 
     def set_spool_details(
@@ -1722,7 +1963,7 @@ class BambuPrinter:
         clear the tray entirely.  Colors may be supplied as CSS color names (e.g.
         `"red"`) or as 6- or 8-character hex strings (e.g. `"FF0000"` / `"FF0000FF"`).
 
-        A single-nozzle printer (`has_dual_extruder` false) addresses its external
+        A single-nozzle printer (`has_two_nozzles` false) addresses its external
         spool as `ams_id` 255 with `tray_id` 254, as BambuStudio does.  The A1 ignores
         the command with `ams_id` 254, and it is the only model measured.  A
         dual-nozzle printer keeps `ams_id` equal to `tray_id`.
@@ -1749,7 +1990,7 @@ class BambuPrinter:
             ams_id = tray_id
             slot_id = 0
             # single extruder external spool handling
-            if tray_id == 254 and not self.config.capabilities.has_dual_extruder:
+            if tray_id == 254 and not has_two_nozzles(self.config):
                 ams_id = 255
 
         cmd["print"]["ams_id"] = ams_id
@@ -1773,6 +2014,7 @@ class BambuPrinter:
             try:
                 color = f"{name_to_hex(tray_color)}FF".replace("#", "").upper()
             except Exception:
+                # not a colour name: send the value as given
                 color = tray_color
             cmd["print"]["tray_color"] = color
 
@@ -1783,7 +2025,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"set_spool_details - published AMS_FILAMENT_SETTING to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_spool_details - published AMS_FILAMENT_SETTING bambu_msg: [%s]", cmd
         )
 
     def set_spool_k_factor(
@@ -1831,7 +2073,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"set_spool_k_factor - published EXTRUSION_CALI_SET to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
+            "set_spool_k_factor - published EXTRUSION_CALI_SET bambu_msg: [%s]", cmd
         )
 
     def skip_objects(self, objects):
@@ -1872,9 +2114,7 @@ class BambuPrinter:
         self.client.publish(
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
-        logger.debug(
-            f"skip_objects - published SKIP_OBJECTS to [device/{self.config.serial_number}/request] bambu_msg: [{cmd}]"
-        )
+        logger.debug("skip_objects - published SKIP_OBJECTS bambu_msg: [%s]", cmd)
 
     def stop_printing(self):
         """
@@ -1884,9 +2124,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request",
             json.dumps(STOP_PRINT),
         )
-        logger.debug(
-            f"stop_printing - published STOP_PRINT to [device/{self.config.serial_number}/request]"
-        )
+        logger.debug("stop_printing - published STOP_PRINT")
 
     def toJson(self):
         """
@@ -1918,7 +2156,7 @@ class BambuPrinter:
         )
 
         logger.debug(
-            f"turn_off_ams_dryer - published AMS_FILAMENT_DRYING to [device/{self.config.serial_number}/request] command: [{cmd}]"
+            "turn_off_ams_dryer - published AMS_FILAMENT_DRYING command: [%s]", cmd
         )
 
     def turn_on_ams_dryer(
@@ -1962,7 +2200,7 @@ class BambuPrinter:
         )
 
         logger.debug(
-            f"turn_on_ams_dryer - published AMS_FILAMENT_DRYING to [device/{self.config.serial_number}/request] command: [{cmd}]"
+            "turn_on_ams_dryer - published AMS_FILAMENT_DRYING command: [%s]", cmd
         )
 
     def clear_command_errors(self):
@@ -1998,7 +2236,7 @@ class BambuPrinter:
             json.dumps(msg),
         )
         logger.debug(
-            f"unload_filament - published AMS_CHANGE_FILAMENT to [device/{self.config.serial_number}/request] - bambu_msg: [{msg}]"
+            "unload_filament - published AMS_CHANGE_FILAMENT - bambu_msg: [%s]", msg
         )
 
     def upload_sdcard_file(self, src: str, dest: str):
@@ -2010,7 +2248,9 @@ class BambuPrinter:
         * src : str - the full path filename on the host to be uploaded to the printer
         * dest : str - the full path filename on the printer to upload to
         """
-        logger.debug(f"upload_sdcard_file - uploading file src: [{src}] dest: [{dest}]")
+        logger.debug(
+            "upload_sdcard_file - uploading file src: [%s] dest: [%s]", src, dest
+        )
         with self.ftp_connection() as ftps:
             ftps.upload_file(src, dest)
 
@@ -2112,7 +2352,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"light_state.setter - publishing CHAMBER_LIGHT_TOGGLE to [device/{self.config.serial_number}/request] - chamber_light"
+            "light_state.setter - publishing CHAMBER_LIGHT_TOGGLE - chamber_light"
         )
 
         cmd["system"]["led_node"] = "chamber_light2"
@@ -2120,7 +2360,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"light_state.setter - publishing CHAMBER_LIGHT_TOGGLE to [device/{self.config.serial_number}/request] - chamber_light2"
+            "light_state.setter - publishing CHAMBER_LIGHT_TOGGLE - chamber_light2"
         )
 
         cmd["system"]["led_node"] = "column_light"
@@ -2128,7 +2368,7 @@ class BambuPrinter:
             f"device/{self.config.serial_number}/request", json.dumps(cmd)
         )
         logger.debug(
-            f"light_state.setter - publishing CHAMBER_LIGHT_TOGGLE to [device/{self.config.serial_number}/request] - column_light"
+            "light_state.setter - publishing CHAMBER_LIGHT_TOGGLE - column_light"
         )
 
     @property
@@ -2139,6 +2379,7 @@ class BambuPrinter:
         try:
             return SpeedLevel(self._speed_level)
         except ValueError:
+            # a level this library does not know is returned as the raw number
             return self._speed_level
 
     @speed_level.setter
@@ -2210,7 +2451,7 @@ class BambuPrinter:
         try:
             return NozzleDiameter(float(self._nozzle_diameter))
         except (ValueError, TypeError, KeyError) as e:
-            logger.warning(f"nozzle_diameter - exception: [{e}]")
+            logger.warning("nozzle_diameter - exception: [%s]", e)
             return NozzleDiameter.UNKNOWN
 
     @property
@@ -2263,20 +2504,43 @@ class BambuPrinter:
             )
 
         metadata = info.metadata
-        trays = resolve_external_spool_trays(
+        return resolve_external_spool_trays(
             metadata.get("filament_extruders", []),
             metadata.get("physical_extruder_map", []),
             [int(filament["id"]) for filament in metadata.get("filament", [])],
         )
 
-        used = [tray for tray in trays if tray != -1]
-        if len(used) != len(set(used)):
-            logger.warning(
-                f"print_3mf_file - more than one filament of [{file}] plate [{plate}] "
-                f"maps to the same external spool; the printer will not pause to swap it"
+    def _check_holders_match(self, mapping: list[int], trays: list[int]) -> None:
+        """
+        Raises `ValueError` unless each holder in `mapping` is the holder its filament's
+        own extruder needs (`trays`, from `_resolve_external_spool_trays`).
+        """
+        for index, tray_id in enumerate(mapping):
+            if tray_id not in self._EXTERNAL_HOLDERS:
+                continue
+            needed = trays[index] if index < len(trays) else None
+            if needed == tray_id:
+                continue
+            if needed is None:
+                reason = "the plate has no such filament"
+            elif needed == -1:
+                reason = "the plate does not use it"
+            else:
+                reason = f"the plate feeds it from holder {needed}"
+            raise ValueError(
+                f"print_3mf_file - holder {tray_id} for filament {index + 1} is refused: {reason}"
             )
 
-        return trays
+    def _warn_shared_external_spool(
+        self, holders: list[int], file: str, plate: int
+    ) -> None:
+        """Warns when the holders sent name one external spool more than once."""
+        if len(holders) != len(set(holders)):
+            logger.warning(
+                "print_3mf_file - more than one filament of [%s] plate [%s] maps to the same external spool; the printer will not pause to swap it",
+                file,
+                plate,
+            )
 
     def _elapsed_dir(self) -> Path:
         # filed per printer like the job record, so containers sharing one cache folder
@@ -2405,7 +2669,9 @@ class BambuPrinter:
             )
         except Exception as e:
             logger.warning(
-                f"get_project_info from job record failed for [{record.get('path')}]: {e}"
+                "get_project_info from job record failed for [%.200r]: %s",
+                str(record.get("path")).split("?", 1)[0],
+                type(e).__name__,
             )
             return False
         if not (project_info and project_info.id):
@@ -2422,6 +2688,10 @@ class BambuPrinter:
         `.3mf` FTPS could not find: Studio's "Print Plate" on an H2 series or P2S keeps
         the file in the internal eMMC cache, which FTPS cannot read.
 
+        Tried on the printers Bambu Studio gives a local file tunnel
+        (`print.ipcam.file.local`): the H2 series, P2S, X2D and H3C. The read is measured
+        on an H2D only; on any other model a refusal just leaves the job without a project.
+
         Runs once the FTPS lookups have failed and the layer count is known, on a thread
         so a slow printer never stalls the MQTT loop. The printer can still hold the
         previous job's project while this one prepares, so a read that does not match
@@ -2434,7 +2704,12 @@ class BambuPrinter:
             or (info.project_info and info.project_info.id)
             or info.total_layers <= 0
             or getPrinterSeriesByModel(self.config.printer_model)
-            not in (PrinterSeries.H2, PrinterSeries.P2)
+            not in (
+                PrinterSeries.H2,
+                PrinterSeries.P2,
+                PrinterSeries.X2,
+                PrinterSeries.H3,
+            )
         ):
             return
         if self._job_tunnel_attempts >= 2 or (
@@ -2482,7 +2757,7 @@ class BambuPrinter:
         except Exception as e:
             # Never let a tunnel problem reach the MQTT loop. FTPS found nothing either,
             # so the job simply stays without a project.
-            logger.warning(f"job project over the file tunnel failed: {e}")
+            logger.warning("job project over the file tunnel failed: %s", e)
             return
 
         info = self._active_job_info
@@ -2494,7 +2769,7 @@ class BambuPrinter:
             return  # not this job's project, or the job moved on meanwhile
         info.project_info = project
         info.plate_num = project.plate_num
-        logger.info(f"job project read over the file tunnel for [{subtask_name}]")
+        logger.info("job project read over the file tunnel for [%s]", subtask_name)
         self._notify_update()
 
     def _notify_update(self):
@@ -2537,16 +2812,39 @@ class BambuPrinter:
         )
         self._watchdog_thread.start()
 
+    def _merge_spools(
+        self,
+        ams_spools: list[BambuSpool] | None = None,
+        holders: dict[int, BambuSpool] | None = None,
+    ) -> None:
+        """Publish a new spool list: AMS spools, then holders 254 and 255.
+
+        `ams_spools` replaces the AMS spools, or keeps them when None. `holders` replaces
+        the named holders; an unnamed holder keeps its entry. The old list is never
+        changed in place, since other threads read it.
+        """
+        current = self._printer_state.spools
+        if ams_spools is None:
+            ams_spools = [s for s in current if s.id not in self._EXTERNAL_HOLDERS]
+        known = {s.id: s for s in current if s.id in self._EXTERNAL_HOLDERS}
+        known.update(holders or {})
+        self._printer_state.spools = ams_spools + [
+            known[h] for h in self._EXTERNAL_HOLDERS if h in known
+        ]
+
     def _on_message(self, msg: str):
         if self.config.verbose:
-            logger.debug(f"_on_message - bambu_msg: [{msg}]")
+            logger.debug("_on_message - bambu_msg: [%s]", msg)
 
         message = json.loads(msg)
 
         if "system" in message:
             # system = message["system"]
             logger.info(
-                f"_on_message - system message type received - bambu_msg: [{message}]"
+                "_on_message - system message type received - command: [%s]",
+                message["system"].get("command")
+                if isinstance(message["system"], dict)
+                else None,
             )
 
         elif "print" in message:
@@ -2558,7 +2856,10 @@ class BambuPrinter:
                 refused = str(message["print"].get("result", "")).lower() == "fail"
                 logger.log(
                     logging.WARNING if refused else logging.INFO,
-                    f"_on_message - command message type received - bambu_msg: [{message}]",
+                    "_on_message - command message type received - command: [%.40r] result: [%.40r] reason: [%.80r]",
+                    message["print"]["command"],
+                    message["print"].get("result"),
+                    message["print"].get("reason"),
                 )
 
             status = message["print"]
@@ -2609,10 +2910,20 @@ class BambuPrinter:
                         )
                         self._persist_job_record(parts[1], md5, plate_num)
                     except Exception as e:
-                        logger.warning(f"get_project_info failed for [{parts[1]}]: {e}")
+                        logger.warning(
+                            "get_project_info failed for [%.200r]: %s",
+                            parts[1].split("?", 1)[0],
+                            type(e).__name__,
+                        )
                 self._active_job_info.subtask_name = subtask_name
                 self._active_job_info.plate_num = plate_num
                 self._active_job_info.plate_type = plate_type
+
+            if (
+                status.get("command", "") == "extrusion_cali_get"
+                and str(status.get("result", "")).lower() == "success"
+            ):
+                self._on_extrusion_cali(status)
 
             # if ams filament settings have changed
             if "command" in status and status["command"] == "ams_filament_setting":
@@ -2620,16 +2931,12 @@ class BambuPrinter:
                 def _delayed_refresh():
                     # let's sleep for a couple seconds and do a full refresh
                     time.sleep(10.0)
-                    logger.debug(
-                        f"filament change triggered publishing ANNOUNCE_VERSION to [device/{self.config.serial_number}/request]"
-                    )
+                    logger.debug("filament change triggered publishing ANNOUNCE_VERSION")
                     self.client.publish(
                         f"device/{self.config.serial_number}/request",
                         json.dumps(ANNOUNCE_VERSION),
                     )
-                    logger.debug(
-                        f"filament change triggered publishing ANNOUNCE_PUSH to [device/{self.config.serial_number}/request]"
-                    )
+                    logger.debug("filament change triggered publishing ANNOUNCE_PUSH")
                     self.client.publish(
                         f"device/{self.config.serial_number}/request",
                         json.dumps(ANNOUNCE_PUSH),
@@ -2774,7 +3081,9 @@ class BambuPrinter:
                                     )
                                 except Exception as e:
                                     logger.warning(
-                                        f"get_project_info fallback failed for [{file_entry['id']}]: {e}"
+                                        "get_project_info fallback failed for [%.200r]: %s",
+                                        str(file_entry["id"]).split("?", 1)[0],
+                                        type(e).__name__,
                                     )
                             elif remote_files is None:
                                 # The live listing failed (the A1 drops FTPS as a print
@@ -2855,15 +3164,18 @@ class BambuPrinter:
                             try:
                                 tray_color = hex_to_name("#" + tray["tray_color"][:6])
                             except Exception:
+                                # most colours have no name: fall back to the hex value
                                 try:
                                     tray_color = "#" + tray["tray_color"]
                                 except Exception:
+                                    # the tray reports no colour
                                     tray_color = ""
                             ams_id = int(ams.get("id", -1))
                             slot_id = int(tray.get("id", -1))
                             if slot_id != -1 and ams_id != -1:
                                 if ams_id >= 128:
-                                    tray_id = int(ams_id / 128 + 15)
+                                    # one slot per AMS HT, numbered after the 4-slot units
+                                    tray_id = ams_id - 128 + 16
                                 else:
                                     tray_id = int(ams_id * 4 + slot_id)
                                 spool = BambuSpool(
@@ -2873,7 +3185,7 @@ class BambuPrinter:
                                     tray.get("tray_sub_brands", ""),
                                     tray_color,
                                     tray.get("tray_info_idx", ""),
-                                    tray.get("k", 0.0),
+                                    self._tray_k(tray),
                                     tray.get("bed_temp", 0),
                                     tray.get("nozzle_temp_min", 0),
                                     tray.get("nozzle_temp_max", 0),
@@ -2885,21 +3197,23 @@ class BambuPrinter:
                                     tray.get("tray_weight", 0),
                                     slot_id,
                                     ams_id,
+                                    cali_idx=int(tray.get("cali_idx", -1)),
                                 )
                                 spools.append(spool)
 
-                    self._printer_state.spools = spools
+                    self._merge_spools(ams_spools=spools)
 
             if "vt_tray" in status:
-                spools = self._printer_state.spools
                 tray = status.get("vt_tray", {})
-                if (tray.get("id", -1)) != -1:
+                if int(tray.get("id", -1)) in self._EXTERNAL_HOLDERS:
                     try:
                         tray_color = hex_to_name("#" + tray["tray_color"][:6])
                     except Exception:
+                        # most colours have no name: fall back to the hex value
                         try:
                             tray_color = "#" + tray["tray_color"]
                         except Exception:
+                            # the tray reports no colour
                             tray_color = ""
 
                     spool = BambuSpool(
@@ -2909,7 +3223,7 @@ class BambuPrinter:
                         tray.get("tray_sub_brands", ""),
                         tray_color,
                         tray.get("tray_info_idx", ""),
-                        tray.get("k", 0.0),
+                        self._tray_k(tray),
                         tray.get("bed_temp", 0),
                         tray.get("nozzle_temp_min", 0),
                         tray.get("nozzle_temp_max", 0),
@@ -2921,15 +3235,13 @@ class BambuPrinter:
                         tray.get("tray_weight", 0),
                         int(tray.get("id", -1)),
                         -1,
+                        cali_idx=int(tray.get("cali_idx", -1)),
                     )
-                    spools.append(spool)
-                    self._printer_state.spools = spools
+                    self._merge_spools(holders={spool.id: spool})
 
             if "vir_slot" in status:
-                spools = self._printer_state.spools
-
                 virt_spools = status.get("vir_slot", [])
-                spool: BambuSpool
+                updates: dict[int, BambuSpool] = {}
 
                 for ext_spool_id in (254, 255):
                     tray_found = False
@@ -2938,18 +3250,20 @@ class BambuPrinter:
                             try:
                                 tray_color = hex_to_name("#" + tray["tray_color"][:6])
                             except Exception:
+                                # most colours have no name: fall back to the hex value
                                 try:
                                     tray_color = "#" + tray["tray_color"]
                                 except Exception:
+                                    # the tray reports no colour
                                     tray_color = ""
-                            spool = BambuSpool(
+                            updates[ext_spool_id] = BambuSpool(
                                 int(tray.get("id", -1)),
                                 tray.get("tray_id_name", ""),
                                 tray.get("tray_type", ""),
                                 tray.get("tray_sub_brands", ""),
                                 tray_color,
                                 tray.get("tray_info_idx", ""),
-                                tray.get("k", 0.0),
+                                self._tray_k(tray),
                                 tray.get("bed_temp", 0),
                                 tray.get("nozzle_temp_min", 0),
                                 tray.get("nozzle_temp_max", 0),
@@ -2961,13 +3275,15 @@ class BambuPrinter:
                                 tray.get("tray_weight", 0),
                                 int(tray.get("id", -1)),
                                 -1,
+                                cali_idx=int(tray.get("cali_idx", -1)),
                             )
                             tray_found = True
                             break
-                    if not tray_found:
-                        spool = BambuSpool(ext_spool_id)
-                    spools.append(spool)
-                self._printer_state.spools = spools
+                    if not tray_found and not any(
+                        s.id == ext_spool_id for s in self._printer_state.spools
+                    ):
+                        updates[ext_spool_id] = BambuSpool(ext_spool_id)
+                self._merge_spools(holders=updates)
 
             if "home_flag" in status:
                 flag = int(status["home_flag"])
@@ -3007,6 +3323,9 @@ class BambuPrinter:
                 self._nozzle_type = status["nozzle_type"]
             if "nozzle_diameter" in status:
                 self._nozzle_diameter = status["nozzle_diameter"]
+
+            if "ams" in status or "vt_tray" in status or "vir_slot" in status:
+                self._sync_extrusion_cali()
 
             if "xcam" in status and "buildplate_marker_detector" in status["xcam"]:
                 self.config.capabilities.has_buildplate_marker_detector_support = True
@@ -3116,7 +3435,7 @@ class BambuPrinter:
 
         else:
             logger.warning(
-                f"\r_on_message - unknown message type received - bambu_msg: [{message}]"
+                "\r_on_message - unknown message type received - bambu_msg: [%s]", message
             )
 
         with self._state_lock:
@@ -3136,7 +3455,7 @@ class BambuPrinter:
             return None
 
         if files is None:
-            logger.warning(f"_get_sftp_files - listing [{directory}] failed")
+            logger.warning("_get_sftp_files - listing [%s] failed", directory)
             return None
 
         dir: dict = {

@@ -6,7 +6,12 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bpm.bambutools import LoggerName, PrinterModel, getPrinterModelBySerial
+from bpm.bambutools import (
+    DUAL_NOZZLE_MODELS,
+    LoggerName,
+    PrinterModel,
+    getPrinterModelBySerial,
+)
 
 logger = logging.getLogger(LoggerName)
 
@@ -25,6 +30,8 @@ class PrinterCapabilities:
     """Identifies the H2D dual-path architecture where independent hotend monitoring is required."""
     has_air_filtration: bool = False
     """Indicates the motorized airduct and filtration subsystem is physically installed."""
+    has_cooling_filter: bool = False
+    """Indicates the printer reports an airduct `subMode` of 0 or more, so the cooling-mode filter switch exists (observed on H2D; the P2S reports -1)."""
     has_chamber_temp: bool = False
     """Confirmed presence of the Chamber Thermal Controller (CTC) ambient sensor."""
     has_chamber_door_sensor: bool = False
@@ -109,7 +116,7 @@ class BambuConfig:
     tray_read_option: bool = False
     """Toggles the automatic RFID identification sequence when a new filament spool is inserted or detected."""
     calibrate_remain_flag: bool = False
-    """Enablement for the spool-weight based estimation of the remaining filament length in the AMS."""
+    """Toggles the AMS remaining-filament calibration setting."""
     buildplate_marker_detector: bool = False
     """Toggles the AI vision ArUco marker scanning system used to verify build surface compatibility."""
     spaghetti_detector: bool = False
@@ -150,3 +157,15 @@ class BambuConfig:
         """Enables changing the bpm cache directory at runtime.  Will orphan previous contents."""
         self.bpm_cache_path = path
         self.bpm_cache_path.mkdir(parents=True, exist_ok=True)
+
+
+def has_two_nozzles(config: BambuConfig) -> bool:
+    """
+    Whether the printer has two nozzles: its telemetry said so, or its model is known to.
+    `capabilities.has_dual_extruder` alone is false until the first status report, so a
+    command built from it right after a restart would name the wrong external spool holder.
+    """
+    return (
+        config.capabilities.has_dual_extruder
+        or config.printer_model in DUAL_NOZZLE_MODELS
+    )

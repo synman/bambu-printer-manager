@@ -51,7 +51,8 @@ adds one.
 
 Success is a ``str``: ``"Printer '<name>' added and session
 started."``. Errors: ``{"error": "Error saving credentials for '<name>': <detail>"}`` when the
-credential store write fails. ``{"error": "Credentials saved for '<name>' but session failed to
+credential store write fails or a new ``name`` cannot be used as a file name (empty, only spaces,
+a path separator, a control character, a lone surrogate, ``.`` or ``..``). ``{"error": "Credentials saved for '<name>' but session failed to
 start: <detail>"}`` when the credentials were saved but the session could not start (no
 session is left registered for the name, so a printer that had one has none now).
 Refused (``user_permission`` False): ``{"error": "user_permission must be True to perform this

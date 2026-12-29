@@ -2,9 +2,9 @@
 
 # MCP Tools
 
-bambu-mcp registers 118 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
+bambu-mcp registers 120 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
 
-51 of the 57 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`, `apply_slice_settings`, `build_flow_rate_tiles`, `ramp_flow_tower`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
+51 of the 58 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`, `apply_slice_settings`, `build_flow_rate_tiles`, `build_flow_speed_tiles`, `ramp_flow_tower`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
 
 Parameters, return shapes and notes below come from the tool docstrings the server sends to MCP clients.
 
@@ -27,8 +27,8 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [Alerts](notifications.md) | 1 | 0 |
 | [Snapshots & Monitoring Data](snapshots.md) | 4 | 0 |
 | [Charts](charts.md) | 3 | 0 |
-| [Calibration Photos](calibration-photos.md) | 4 | 1 |
-| [Print Tuning](print-tuning.md) | 8 | 3 |
+| [Calibration Photos](calibration-photos.md) | 5 | 1 |
+| [Print Tuning](print-tuning.md) | 9 | 4 |
 | [Skills](skills.md) | 1 | 0 |
 
 ## All tools
@@ -39,6 +39,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`analyze_active_job`](camera.md#analyze_active_job) | Analyze Active Print Job | Camera | read-only |
 | [`apply_slice_settings`](print-tuning.md#apply_slice_settings) | Apply Slice Settings | Print Tuning | write |
 | [`build_flow_rate_tiles`](print-tuning.md#build_flow_rate_tiles) | Build Flow Rate Tiles | Print Tuning | write |
+| [`build_flow_speed_tiles`](print-tuning.md#build_flow_speed_tiles) | Build Flow Speed Tiles | Print Tuning | write |
 | [`calibrate_ams_remaining`](filament.md#calibrate_ams_remaining) | Rescan AMS Spool RFID | Filament & AMS | write |
 | [`capture_photo`](calibration-photos.md#capture_photo) | Capture Low Noise Photo | Calibration Photos | write |
 | [`clear_print_error`](print-control.md#clear_print_error) | Clear Print Error | Print Control | write |
@@ -105,6 +106,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`preview_ams_mapping`](files.md#preview_ams_mapping) | Preview AMS Mapping | Files | read-only |
 | [`print_file`](files.md#print_file) | Start Print From SD Card | Files | write, destructive |
 | [`ramp_flow_tower`](print-tuning.md#ramp_flow_tower) | Ramp Flow Tower | Print Tuning | write |
+| [`rank_flow_tiles`](calibration-photos.md#rank_flow_tiles) | Rank Flow Tiles | Calibration Photos | read-only |
 | [`rank_temperature_tower`](print-tuning.md#rank_temperature_tower) | Rank Temperature Tower Steps | Print Tuning | read-only |
 | [`read_flow_tower`](print-tuning.md#read_flow_tower) | Read Flow Tower | Print Tuning | read-only |
 | [`read_temperature_tower`](print-tuning.md#read_temperature_tower) | Read Temperature Tower Steps | Print Tuning | read-only |
