@@ -79,6 +79,7 @@ from bpm.bambutools import (
     VIRTUAL_TRAY_MAIN_ID,
     ActiveTool,
     AMSControlCommand,
+    AMSModel,
     AMSUserSetting,
     CalibrationMode,
     DetectorSensitivity,
@@ -101,6 +102,7 @@ from bpm.bambutools import (
     nozzle_type_to_telemetry,
     parse_calibration_mode,
     parse_nozzle_type,
+    parseAMSInfo,
     parseStage,
     printer_cache_dir,
     resolve_external_spool_trays,
@@ -1201,6 +1203,28 @@ class BambuPrinter:
             logger.debug(
                 "_request_extrusion_cali - published EXTRUSION_CALI_GET cmd: [%s]", cmd
             )
+
+    def _reported_ams_model(self, ams: dict) -> AMSModel:
+        """Model of one AMS unit from the status report now being parsed.
+
+        Tray parsing runs before `BambuState.fromJson`, so the first report
+        cannot use `ams_units`. A later incremental report can omit `info`;
+        then the model already stored on the unit is used.
+        """
+        if "info" in ams:
+            try:
+                model = parseAMSInfo(ams["info"])["ams_type"]
+            except (TypeError, ValueError):
+                # malformed info is unusable; fromJson still rejects it later
+                model = AMSModel.UNKNOWN
+            if model != AMSModel.UNKNOWN:
+                return model
+        ams_id = int(ams.get("id", -1))
+        unit = next(
+            (u for u in self._printer_state.ams_units if u.ams_id == ams_id),
+            None,
+        )
+        return unit.model if unit is not None else AMSModel.UNKNOWN
 
     def _tray_k(self, tray: dict) -> float | None:
         """K for one tray: its own `k` when reported, else its saved row, else None."""
@@ -3160,6 +3184,8 @@ class BambuPrinter:
                     self.config.tray_read_option = status["ams"].get("insert_flag", False)
 
                     for ams in status["ams"]["ams"]:
+                        # resolve once per unit: every slot of an AMS Lite is unknown
+                        ams_is_lite = self._reported_ams_model(ams) == AMSModel.AMS_LITE
                         for tray in ams["tray"]:
                             try:
                                 tray_color = hex_to_name("#" + tray["tray_color"][:6])
@@ -3191,7 +3217,7 @@ class BambuPrinter:
                                     tray.get("nozzle_temp_max", 0),
                                     tray.get("drying_temp", 0),
                                     tray.get("drying_time", 0),
-                                    tray.get("remain", -1),
+                                    -1 if ams_is_lite else tray.get("remain", -1),
                                     tray.get("state", -1),
                                     tray.get("total_len", 0),
                                     tray.get("tray_weight", 0),
