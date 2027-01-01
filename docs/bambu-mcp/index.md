@@ -13,7 +13,7 @@ Source: [synman/bambu-mcp](https://github.com/synman/bambu-mcp) on GitHub.
 
 | Surface | Count | Reference |
 |---|---|---|
-| MCP tools | 120 (62 read-only, 58 write, 51 need `user_permission=True`) | [MCP Tools](tools/index.md) |
+| MCP tools | 121 (62 read-only, 59 write, 52 need `user_permission=True`) | [MCP Tools](tools/index.md) |
 | REST API routes | 89 | [REST API](rest-api.md) |
 | MCP resources | 4 rules files plus 1 alert feed template | [Resources](#resources-and-prompt) |
 | MCP prompts | 1 (`bambu_system_context`) | [Resources](#resources-and-prompt) |
@@ -136,6 +136,12 @@ port from the same pool. The camera protocol follows the printer model:
 
 The rules resources read files from the server's home directory, so their content depends on
 the machine running the server.
+
+## Alert plug-ins
+
+`BAMBU_MCP_ALERT_PLUGINS` can name folders of trusted code. Each one gets every printer alert on its own
+thread, and a read-only look at the printers. It cannot write to a printer. A plug-in runs code, so only a
+folder you trust belongs in the setting. The operators guide has the interface and the states.
 
 ## Further reading
 

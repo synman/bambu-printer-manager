@@ -24,6 +24,7 @@ classDiagram
         +bool has_purgechutepileup_detector_support
         +bool has_nozzleclumping_detector_support
         +bool has_airprinting_detector_support
+        +bool has_cooling_filter
     }
 
     class BambuConfig {
@@ -37,6 +38,7 @@ classDiagram
         +int ftps_connection_timeout
         +int watchdog_timeout
         +bool external_chamber
+        +bool external_exhaust_fan
         +PrinterCapabilities capabilities
         +Path bpm_cache_path
         +PrinterModel printer_model
@@ -72,6 +74,8 @@ classDiagram
         +NozzleFlowType flow
         +str encoded_id
         +str telemetry_type_raw
+        +from_telemetry(nozzle_type, nozzle_diameter, nozzle_id, flow_type)$ NozzleCharacteristics
+        +to_identifier() str
     }
 
     class ExtensionToolState {
@@ -95,6 +99,8 @@ classDiagram
         +int target_tray_id
         +TrayState tray_state
         +int assigned_to_ams_id
+        +int active_ams_id
+        +int target_ams_id
     }
 
     class AMSUnitState {
@@ -139,7 +145,6 @@ classDiagram
         +int aux_fan_speed_percent
         +int exhaust_fan_speed_percent
         +int heatbreak_fan_speed_percent
-        +bool zone_intake_open
         +int zone_part_fan_percent
         +int zone_aux_percent
         +int zone_exhaust_percent
@@ -147,6 +152,8 @@ classDiagram
         +bool is_chamber_door_open
         +bool is_chamber_lid_open
         +int enhanced_cooling_fan_target_percent
+        +bool air_filtration_on
+        +int circulation_fan_speed_percent
     }
 
     class BambuState {
@@ -180,6 +187,7 @@ classDiagram
         +ExtensionToolState extension_tool
         +str stat
         +str fun
+        +fromJson(data, printer)$ BambuState
     }
 
     %% ─── bambuspool ─────────────────────────────────────────────────
@@ -190,7 +198,7 @@ classDiagram
         +str sub_brands
         +str color
         +str tray_info_idx
-        +float k
+        +Optional~float~ k
         +int bed_temp
         +int nozzle_temp_min
         +int nozzle_temp_max
@@ -202,6 +210,7 @@ classDiagram
         +int tray_weight
         +int slot_id
         +int ams_id
+        +int cali_idx
     }
 
     %% ─── bambuproject ───────────────────────────────────────────────
@@ -214,6 +223,7 @@ classDiagram
         +int plate_num
         +dict metadata
         +list~int~ plates
+        +bool partial
     }
 
     class ActiveJobInfo {
@@ -233,6 +243,7 @@ classDiagram
         +int plate_num
         +PlateType plate_type
         +bool project_info_fetch_attempted
+        +bool plate_num_assumed
     }
 
     %% ─── bambuprinter ───────────────────────────────────────────────
@@ -278,7 +289,7 @@ classDiagram
         +set_ams_user_setting(...)
         +set_spool_k_factor(...)
         +set_spool_details(...)
-        +send_ams_control_command(cmd, resume_print)
+        +send_ams_control_command(ams_control_cmd, resume_print)
         +send_hms_action(action)
         +skip_objects(objects)
         +set_buildplate_marker_detector(enabled)
@@ -301,13 +312,24 @@ classDiagram
         +printer_state() BambuState
         +active_job_info() ActiveJobInfo
         +light_state() bool
-        +speed_level() str
+        +speed_level() SpeedLevel
         +nozzle_diameter() NozzleDiameter
         +nozzle_type() NozzleType
         +recent_update() bool
         +cached_sd_card_contents()
         +cached_sd_card_3mf_files()
         +skipped_objects()
+        +ftp_connection()
+        +read_extrusion_calibrations(timeout) list~dict~
+        +set_exhaust_fan_speed(value)
+        +set_air_filtration(on) bool
+        +on_update()
+        +internalException()
+        +bed_temp_target_time()
+        +tool_temp_target_time()
+        +chamber_temp_target_time()
+        +fan_speed_target_time()
+        +last_good_sd_card_3mf_files()
     }
 
     %% ─── ftpsclient ─────────────────────────────────────────────────
@@ -350,6 +372,37 @@ classDiagram
         +list_files(path)
         +list_files_ex(path)
     }
+
+    class BambuDiscovery {
+        +start()
+        +stop()
+        +discovered_printers() dict
+        +running() bool
+    }
+    class DiscoveredPrinter {
+        +str usn
+        +str host
+        +str server
+        +str location
+        +str nt
+        +str nts
+        +str cache_control
+        +str dev_model
+        +PrinterModel decoded_model
+        +str dev_name
+        +str dev_connect
+        +str dev_bind
+        +str dev_seclink
+        +str dev_inf
+        +str dev_version
+        +str dev_cap
+        +fromData(data)$ DiscoveredPrinter
+    }
+    class FileTunnel {
+        +close()
+        +project_member(member) bytes
+    }
+    class FileTunnelError
 
     %% ─── bambutools enums ───────────────────────────────────────────
     class ActiveTool {
@@ -422,6 +475,11 @@ classDiagram
         P2S
         H2S
         H2D
+        H2D_PRO
+        H2C
+        X2D
+        H3C
+        A2L
     }
 
     class PrinterSeries {
@@ -432,6 +490,9 @@ classDiagram
         A1
         P2
         H2
+        X2
+        H3
+        A2
     }
 
     class AMSModel {
@@ -550,6 +611,13 @@ classDiagram
         NONE = 999
     }
 
+    class CalibrationMode {
+        <<enumeration>>
+        OFF = 0
+        ON = 1
+        AUTO = 2
+    }
+
     class PrintOption {
         <<enumeration>>
         AUTO_RECOVERY = 0
@@ -630,7 +698,7 @@ classDiagram
     %% BambuConfig composes
     BambuConfig "1" *-- "1" PrinterCapabilities : has
     BambuConfig ..> PrinterModel : uses
-    BambuConfig ..> PrinterSeries : uses
+    BambuPrinter ..> PrinterSeries : uses
 
     %% BambuState composes
     BambuState "1" *-- "1" BambuClimate : has
@@ -646,6 +714,7 @@ classDiagram
     BambuPrinter ..> HMSAction : uses
     BambuPrinter ..> SpeedLevel : speed_level
     BambuPrinter ..> DetectorSensitivity : uses
+    BambuPrinter ..> CalibrationMode : print_3mf_file
 
     %% ExtruderState composes
     ExtruderState "1" *-- "1" NozzleCharacteristics : nozzle
@@ -684,3 +753,7 @@ classDiagram
     %% AMSModel → AMSSeries
     AMSModel ..> AMSSeries : classified by
     PrinterModel ..> PrinterSeries : classified by
+
+    BambuDiscovery ..> DiscoveredPrinter : finds
+    ActiveJobInfo ..> FileTunnel : read through (bambuproject)
+    FileTunnel ..> FileTunnelError : raises

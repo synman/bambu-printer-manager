@@ -80,7 +80,7 @@ pauses the AMS feed rather than the print job.
 
 **Returns**
 
-Success is a string: ``"Pause command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+Success is a string: ``"Pause command sent to '<name>'. Confirmed: it reports <state>."``, or ``NOT confirmed`` when the printer did not report the change in time. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
 action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
 ``{"error": "Error pausing '<name>': <exception>"}``.
 
@@ -110,7 +110,7 @@ feed and resumes the print in one operation. ``pause_print`` is the opposite act
 
 **Returns**
 
-Success is a string: ``"Resume command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+Success is a string: ``"Resume command sent to '<name>'. Confirmed: it reports <state>."``, or ``NOT confirmed`` when the printer did not report the change in time. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
 action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
 ``{"error": "Error resuming '<name>': <exception>"}``.
 
@@ -332,6 +332,6 @@ the rest of the job finish.
 
 **Returns**
 
-Success is a string: ``"Stop command sent to '<name>'."``. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
+Success is a string: ``"Stop command sent to '<name>'. Confirmed: it reports <state>."``, or ``NOT confirmed`` when the printer did not report the change in time. Errors are ``{"error": str}``: the refusal ``{"error": "user_permission must be True to perform this
 action. <consequence>"}``, ``{"error": "Printer '<name>' not connected."}``, or
 ``{"error": "Error stopping '<name>': <exception>"}``.

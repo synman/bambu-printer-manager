@@ -160,6 +160,7 @@ A dict on success:
   plus all active stream server and camera relay ports).
 - ``stream_count``: number of active camera stream servers.
 - ``streams``: dict of ``{printer_name: {port, url}}`` for each active stream.
+- ``alert_plugins``: one row per alert plug-in from ``alert_outlet.health()``; ``[]`` when none is set.
 
 On failure: ``{"error": "Error retrieving server info: <exception>"}``.
 

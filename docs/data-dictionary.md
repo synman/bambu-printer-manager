@@ -48,27 +48,27 @@ BambuState (telemetry root)
 ├── gcode_state, active_tool, etc.
 ├── active_nozzle: NozzleCharacteristics (the active extruder's nozzle)
 ├── ams_units: list[AMSUnitState]
-│   ├── ams_id, model, temp_actual, humidity, tray_exists
+│   ├── ams_id, model, temp_actual, humidity_index, humidity_raw, tray_exists
 │   └── dryer: AMSDryerState | None (AMS 2 Pro and AMS HT only)
 │       ├── state, sub_status, fan1/2_status, remaining_minutes
 │       ├── temp_target, duration_target_hours, filament_target
 │       └── refusals, refusal_message, fail_code/message/count
 ├── extruders: list[ExtruderState]
 │   ├── id, temps, state, status, nozzle: NozzleCharacteristics
-│   └── active_tray_id, target_tray_id, tray_state
+│   └── active_tray_id, active_ams_id, target_tray_id, target_ams_id, tray_state
 ├── spools: list[BambuSpool]
 │   └── Filament properties, color, temps, remaining
 ├── extension_tool: ExtensionToolState (H2-series toolhead accessory)
 │   └── tool_type, mount_state, calibration_raw, type_raw
 └── climate: BambuClimate
     ├── bed_temp, chamber_temp
-    ├── fans: part_cooling, aux, exhaust, heatbreak, enhanced_cooling_fan_target
+    ├── fans: part_cooling, aux, exhaust, heatbreak, circulation, enhanced_cooling_fan_target
     └── doors: chamber_door, lid, top_vent
 
 ActiveJobInfo (project root)
 ├── project_info: ProjectInfo
 │   ├── id, name, size, timestamp, md5
-│   └── plate_num, metadata
+│   └── plate_num, metadata, plates, partial
 ├── project_file_command
 ├── stage_id, stage_name
 ├── current_layer, total_layers
@@ -88,7 +88,7 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 |-------|-------|-------------|-----------------|
 | [access_code](#access_code) | BambuConfig | 8-character LAN-only access code for MQTT authentication | [Field Definition](#access_code) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [info_bits](#info_bits) | ExtruderState | Raw bitmask containing filament sensor states | [Field Definition](#info_bits) · [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState) |
-| [active_ams_id](#active_ams_id) | BambuState | Currently active AMS unit ID | [Field Definition](#active_ams_id) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
+| [active_ams_id](#active_ams_id) | BambuState, ExtruderState | Currently active AMS unit ID | [Field Definition](#active_ams_id) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState), [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState) |
 | [is_chamber_door_open](#is_chamber_door_open) | BambuClimate | Chamber door open sensor (H2 series) | [Field Definition](#is_chamber_door_open) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [active_nozzle_temp](#active_nozzle_temp) | BambuState | Current nozzle temperature | [Field Definition](#active_nozzle_temp) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [is_chamber_lid_open](#is_chamber_lid_open) | BambuClimate | Chamber lid open sensor (H2 series) | [Field Definition](#is_chamber_lid_open) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
@@ -107,7 +107,7 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [airduct_sub_mode](#airduct_sub_mode) | BambuClimate | Raw airduct sub-mode value | [Field Definition](#airduct_sub_mode) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [wall_start_time](#wall_start_time) | ActiveJobInfo | Wall-clock timestamp of when this job started | [Field Definition](#wall_start_time) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | [ams_connected_count](#ams_connected_count) | BambuState | Number of connected AMS units | [Field Definition](#ams_connected_count) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
-| [mqtt_client_id](#mqtt_client_id) | BambuConfig | Unique identifier used during the MQTT handshake protocol | [Field Definition](#mqtt_client_id) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
+| [mqtt_client_id](#mqtt_client_id) | BambuConfig | Stored on the paho client as its user data (`user_data_set`); it is not sent in the MQTT handshake | [Field Definition](#mqtt_client_id) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [ams_exist_bits](#ams_exist_bits) | BambuState | Bitmask of connected AMS units | [Field Definition](#ams_exist_bits) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [mqtt_port](#mqtt_port) | BambuConfig | Network port for the SSL-encrypted MQTT broker | [Field Definition](#mqtt_port) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [ams_firmware_version](#ams_firmware_version) | BambuConfig | Semantic version string of the primary AMS controller | [Field Definition](#ams_firmware_version) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
@@ -145,7 +145,7 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [calibrate_remain_flag](#calibrate_remain_flag) | BambuConfig | Toggles the AMS remaining-filament calibration setting | [Field Definition](#calibrate_remain_flag) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [project_info](#project_info) | ActiveJobInfo | The 3MF details for the active job | [Field Definition](#project_info) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | [capabilities](#capabilities) | BambuConfig | Pre-defined or discovered hardware feature set | [Field Definition](#capabilities) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
-| [remaining_minutes](#remaining_minutes) | ActiveJobInfo | Time remaining in minutes for the current job | [Field Definition](#remaining_minutes) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
+| [remaining_minutes](#remaining_minutes_1) | ActiveJobInfo | Time remaining in minutes for the current job | [Field Definition](#remaining_minutes_1) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | [chamber_temp](#chamber_temp) | BambuClimate | Current chamber temperature | [Field Definition](#chamber_temp) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [remaining_percent](#remaining_percent) | BambuSpool | Estimated remaining filament | [Field Definition](#remaining_percent) · [BambuSpool](reference/bpm/bambuspool.md#bpm.bambuspool.BambuSpool) |
 | [chamber_temp_target](#chamber_temp_target) | BambuClimate | Target chamber temperature | [Field Definition](#chamber_temp_target) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
@@ -170,8 +170,9 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [subtask_name](#subtask_name) | ActiveJobInfo | The subtask name for this job | [Field Definition](#subtask_name) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | [elapsed_minutes](#elapsed_minutes) | ActiveJobInfo | The elapsed time in minutes for this (or the last) job | [Field Definition](#elapsed_minutes) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | [exhaust_fan_speed_percent](#exhaust_fan_speed_percent) | BambuClimate | Exhaust/chamber fan speed | [Field Definition](#exhaust_fan_speed_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
+| [target_ams_id](#target_ams_id) | ExtruderState | AMS unit the target tray is in | [Field Definition](#target_ams_id) · [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState) |
 | [target_tray_id](#target_tray_id) | BambuState, ExtruderState | Target tray for this extruder | [Field Definition](#target_tray_id) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState), [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState) |
-| [external_chamber](#external_chamber) | BambuConfig | If True, ignores internal CTC telemetry to allow manual sensor injection | [Field Definition](#external_chamber) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
+| [external_chamber](#external_chamber) | BambuConfig | If True, the `chamber_temper` field is not read, so a value injected with `BambuPrinter.set_chamber_temp()` stays; a `device.ctc` block is still read | [Field Definition](#external_chamber) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [external_exhaust_fan](#external_exhaust_fan) | BambuConfig | If True, ignores the printer's exhaust fan telemetry and commands so an external exhaust fan can be injected | [Field Definition](#external_exhaust_fan) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [temp](#temp) | ExtruderState | Current extruder temperature | [Field Definition](#temp) · [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState) |
 | [extruders](#extruders) | BambuState | State of all physical extruders | [Field Definition](#extruders) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
@@ -216,7 +217,7 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [wifi_signal_strength](#wifi_signal_strength) | BambuState | Wi-Fi signal strength indicator | [Field Definition](#wifi_signal_strength) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [heatbreak_fan_speed_percent](#heatbreak_fan_speed_percent) | BambuClimate | Heatbreak cooling fan speed | [Field Definition](#heatbreak_fan_speed_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [zone_aux_percent](#zone_aux_percent) | BambuClimate | Auxiliary fan zone control | [Field Definition](#zone_aux_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
-| [hms_errors](#hms_errors) | BambuState | List of active HMS errors | [Field Definition](#hms_errors) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
+| [hms_errors](#hms_errors) | BambuState | List of decoded HMS errors | [Field Definition](#hms_errors) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [zone_exhaust_percent](#zone_exhaust_percent) | BambuClimate | Exhaust fan zone control | [Field Definition](#zone_exhaust_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [hostname](#hostname) | BambuConfig | IP address or DNS name of the printer on the local subnet | [Field Definition](#hostname) · [BambuConfig](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) |
 | [circulation_fan_speed_percent](#circulation_fan_speed_percent) | BambuClimate | Chamber Heat Circulation Fan speed (H2 series) | [Field Definition](#circulation_fan_speed_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
@@ -224,7 +225,7 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [zone_part_fan_percent](#zone_part_fan_percent) | BambuClimate | Internal part fan zone control | [Field Definition](#zone_part_fan_percent) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
 | [humidity_raw](#humidity_raw) | AMSUnitState | Raw humidity percentage | [Field Definition](#humidity_raw) · [AMSUnitState](reference/bpm/bambustate.md#bpm.bambustate.AMSUnitState) |
 | [zone_top_vent_open](#zone_top_vent_open) | BambuClimate | Top vent open state (derived) | [Field Definition](#zone_top_vent_open) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
-| [id](#id) | ExtruderState, AMSUnitState, BambuSpool, ProjectInfo | The unique identifier for this project (3MF storage location) | [Field Definition](#id) · [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState), [AMSUnitState](reference/bpm/bambustate.md#bpm.bambustate.AMSUnitState), [BambuSpool](reference/bpm/bambuspool.md#bpm.bambuspool.BambuSpool), [ProjectInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ProjectInfo) |
+| [id](#id) | ExtruderState, BambuSpool, ProjectInfo | The unique identifier for this project (3MF storage location) | [Field Definition](#id) · [ExtruderState](reference/bpm/bambustate.md#bpm.bambustate.ExtruderState), [BambuSpool](reference/bpm/bambuspool.md#bpm.bambuspool.BambuSpool), [ProjectInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ProjectInfo) |
 | [ams](#ams) | BambuState (raw print field) | AMS aggregate payload root used for AMS unit parsing and spool reconstruction | [Field Definition](#ams) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [mc_percent](#mc_percent) | BambuState (raw print field) | Raw print completion percentage from firmware | [Field Definition](#mc_percent) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
 | [ams_rfid_status](#ams_rfid_status) | BambuState (raw print field) | Raw AMS RFID subsystem status code | [Field Definition](#ams_rfid_status) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
@@ -287,6 +288,14 @@ Quick alphabetical reference to all documented fields. Fields marked with * appe
 | [has_purgechutepileup_detector_support](#has_purgechutepileup_detector_support) | PrinterCapabilities | Purge-chute pile-up detector support flag | [Field Definition](#has_purgechutepileup_detector_support) · [PrinterCapabilities](reference/bpm/bambuconfig.md#bpm.bambuconfig.PrinterCapabilities) |
 | [has_nozzleclumping_detector_support](#has_nozzleclumping_detector_support) | PrinterCapabilities | Nozzle clumping detector support flag | [Field Definition](#has_nozzleclumping_detector_support) · [PrinterCapabilities](reference/bpm/bambuconfig.md#bpm.bambuconfig.PrinterCapabilities) |
 | [has_airprinting_detector_support](#has_airprinting_detector_support) | PrinterCapabilities | Air-printing detector support flag | [Field Definition](#has_airprinting_detector_support) · [PrinterCapabilities](reference/bpm/bambuconfig.md#bpm.bambuconfig.PrinterCapabilities) |
+| [has_cooling_filter](#has_cooling_filter) | PrinterCapabilities | Cooling-mode filter switch support flag | [Field Definition](#has_cooling_filter) · [PrinterCapabilities](reference/bpm/bambuconfig.md#bpm.bambuconfig.PrinterCapabilities) |
+| [filament_step_type](#filament_step) | BambuState | Load, unload or external-holder load | [Field Definition](#filament_step) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
+| [filament_step_name](#filament_step) | BambuState | `filament_step` as a string | [Field Definition](#filament_step) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
+| [filament_step_text](#filament_step) | BambuState | Studio's label for the step | [Field Definition](#filament_step) · [BambuState](reference/bpm/bambustate.md#bpm.bambustate.BambuState) |
+| [air_filtration_on](#air_filtration_on) | BambuClimate | Cooling-mode filter switch state | [Field Definition](#air_filtration_on) · [BambuClimate](reference/bpm/bambustate.md#bpm.bambustate.BambuClimate) |
+| [cali_idx](#cali_idx) | BambuSpool | Saved extrusion calibration row the tray uses | [Field Definition](#cali_idx) · [BambuSpool](reference/bpm/bambuspool.md#bpm.bambuspool.BambuSpool) |
+| [project_info_fetch_attempted](#project_info_fetch_attempted) | ActiveJobInfo | A fallback project fetch has been tried | [Field Definition](#project_info_fetch_attempted) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
+| [plate_num_assumed](#plate_num_assumed) | ActiveJobInfo | The plate shown is the file's first, assumed | [Field Definition](#plate_num_assumed) · [ActiveJobInfo](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 
 ---
 
@@ -329,8 +338,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 #### mqtt_client_id
 - **Type**: `str`
 - **Default**: `"studio_client_id:0c1f"`
-- **Purpose**: Unique identifier used during the MQTT handshake protocol
-- **Reference**: BambuStudio client identification pattern
+- **Purpose**: Stored on the paho client as its user data (`user_data_set`); it is not sent in the MQTT handshake
 
 #### mqtt_username
 - **Type**: `str`
@@ -364,7 +372,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 #### external_chamber
 - **Type**: `bool`
 - **Default**: `False`
-- **Purpose**: If True, ignores internal CTC telemetry to allow manual sensor injection
+- **Purpose**: If True, the `chamber_temper` field is not read, so a value injected with `BambuPrinter.set_chamber_temp()` stays; a `device.ctc` block is still read
 - **Use Case**: Custom chamber temperature monitoring with external sensors
 - **Reference**: CTC (Chamber Thermal Controller) override
 
@@ -392,7 +400,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 ### Read-Only Attributes
 
 #### printer_model
-- **Type**: `PrinterModel` (IntEnum)
+- **Type**: `PrinterModel` (Enum, string values)
 - **Default**: `PrinterModel.UNKNOWN`
 - **Purpose**: Classification of the printer hardware (e.g., A1, H2D) derived from the serial number prefix
 - **Initialization**: Set in `__post_init__` via `getPrinterModelBySerial()`
@@ -475,7 +483,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 - **Default**: `False`
 - **Purpose**: Toggles the X-Cam AI spaghetti / failed-print detector; halts the print on a detected anomaly
 - **MQTT Control**: `BambuPrinter.set_spaghetti_detector(enabled, sensitivity)`
-- **Reference**: Guarded by `PrinterCapabilities.has_spaghetti_detector_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_spaghetti_detector_support`; the setter does not check it.
 
 #### spaghetti_detector_sensitivity
 - **Type**: `str`
@@ -488,7 +496,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 - **Default**: `False`
 - **Purpose**: Toggles the X-Cam AI purge-chute pile-up detector; halts the print to prevent purge waste blocking the toolhead
 - **MQTT Control**: `BambuPrinter.set_purgechutepileup_detector(enabled, sensitivity)`
-- **Reference**: Guarded by `PrinterCapabilities.has_purgechutepileup_detector_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_purgechutepileup_detector_support`; the setter does not check it.
 
 #### purgechutepileup_detector_sensitivity
 - **Type**: `str`
@@ -501,7 +509,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 - **Default**: `False`
 - **Purpose**: Toggles the X-Cam AI nozzle clumping detector; halts the print to prevent damage from filament build-up on the nozzle
 - **MQTT Control**: `BambuPrinter.set_nozzleclumping_detector(enabled, sensitivity)`
-- **Reference**: Guarded by `PrinterCapabilities.has_nozzleclumping_detector_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_nozzleclumping_detector_support`; the setter does not check it.
 
 #### nozzleclumping_detector_sensitivity
 - **Type**: `str`
@@ -514,7 +522,7 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 - **Default**: `False`
 - **Purpose**: Toggles the X-Cam AI air-printing / no-extrusion detector; halts the print when the nozzle is detected extruding into open air
 - **MQTT Control**: `BambuPrinter.set_airprinting_detector(enabled, sensitivity)`
-- **Reference**: Guarded by `PrinterCapabilities.has_airprinting_detector_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_airprinting_detector_support`; the setter does not check it.
 
 #### airprinting_detector_sensitivity
 - **Type**: `str`
@@ -527,14 +535,14 @@ Main configuration class for [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.
 - **Default**: `False`
 - **Purpose**: Legacy firmware-level (`home_flag`) nozzle blob/clump detection. On supported printers, prefer the X-Cam AI `set_nozzleclumping_detector()` (adds sensitivity control)
 - **MQTT Control**: `PrintOption.NOZZLE_BLOB_DETECT` via `BambuPrinter.set_print_option()`
-- **Reference**: Guarded by `PrinterCapabilities.has_nozzle_blob_detect_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_nozzle_blob_detect_support`; the setter does not check it.
 
 #### air_print_detect
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Legacy firmware-level (`home_flag`) air-printing / no-extrusion detection. On supported printers, prefer the X-Cam AI `set_airprinting_detector()` (adds sensitivity control)
 - **MQTT Control**: `PrintOption.AIR_PRINT_DETECT` via `BambuPrinter.set_print_option()`
-- **Reference**: Guarded by `PrinterCapabilities.has_air_print_detect_support`
+- **Reference**: Support is reported by `PrinterCapabilities.has_air_print_detect_support`; the setter does not check it.
 
 #### verbose
 - **Type**: `bool`
@@ -601,7 +609,7 @@ Hardware capabilities discovered during the initial handshake or telemetry analy
 - **Purpose**: Confirmed presence of the Chamber Thermal Controller (CTC) ambient sensor
 - **Detection**: Presence of a `print.device.ctc` block. `chamber_temper` is the *fallback* telemetry field read when there is no CTC (and `BambuConfig.external_chamber` is not set), not the detection signal itself
 - **Reference**: Enclosed chamber temperature monitoring
-- **Override**: Can be ignored if [`BambuConfig.external_chamber`](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig.external_chamber) is True
+- **Override**: [`BambuConfig.external_chamber`](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig.external_chamber) does not change this flag or the CTC reading; it only stops the `chamber_temper` fallback
 
 #### has_chamber_door_sensor
 - **Type**: `bool`
@@ -615,77 +623,77 @@ Hardware capabilities discovered during the initial handshake or telemetry analy
 - **Default**: `False`
 - **Purpose**: Indicates whether prompt sound control is supported by firmware telemetry flags
 - **Detection**: Bit 18 of `print.home_flag`
-- **Reference**: Guards `BambuConfig.sound_enable` / `PrintOption.SOUND_ENABLE`
+- **Reference**: Reports support for `BambuConfig.sound_enable` / `PrintOption.SOUND_ENABLE`
 
 #### has_auto_recovery_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether auto-recovery control is supported by explicit support telemetry keys
 - **Detection**: Set `True` whenever `print.home_flag` is present
-- **Reference**: Guards `BambuConfig.auto_recovery` / `PrintOption.AUTO_RECOVERY`
+- **Reference**: Reports support for `BambuConfig.auto_recovery` / `PrintOption.AUTO_RECOVERY`
 
 #### has_auto_switch_filament_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether AMS auto-switch control is supported by explicit support telemetry keys
 - **Detection**: Mirrors `has_ams` — set `True` whenever `print.ams`/`print.ams.ams` telemetry is present
-- **Reference**: Guards `BambuConfig.auto_switch_filament` / `PrintOption.AUTO_SWITCH_FILAMENT`
+- **Reference**: Reports support for `BambuConfig.auto_switch_filament` / `PrintOption.AUTO_SWITCH_FILAMENT`
 
 #### has_filament_tangle_detect_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether filament tangle detection control is supported by firmware telemetry flags
 - **Detection**: Bit 19 of `print.home_flag`
-- **Reference**: Guards `BambuConfig.filament_tangle_detect` / `PrintOption.FILAMENT_TANGLE_DETECT`
+- **Reference**: Reports support for `BambuConfig.filament_tangle_detect` / `PrintOption.FILAMENT_TANGLE_DETECT`
 
 #### has_nozzle_blob_detect_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether nozzle blob detection control is supported by firmware telemetry flags
 - **Detection**: Bit 25 of `print.home_flag`
-- **Reference**: Guards `BambuConfig.nozzle_blob_detect` / `PrintOption.NOZZLE_BLOB_DETECT`
+- **Reference**: Reports support for `BambuConfig.nozzle_blob_detect` / `PrintOption.NOZZLE_BLOB_DETECT`
 
 #### has_air_print_detect_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether air-print detection control is supported by firmware telemetry flags
 - **Detection**: Bit 29 of `print.home_flag`
-- **Reference**: Guards `BambuConfig.air_print_detect` / `PrintOption.AIR_PRINT_DETECT`
+- **Reference**: Reports support for `BambuConfig.air_print_detect` / `PrintOption.AIR_PRINT_DETECT`
 
 #### has_buildplate_marker_detector_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether buildplate marker detector control is supported by xcam telemetry
 - **Detection**: Set `True` the first time `print.xcam.buildplate_marker_detector` is reported
-- **Reference**: Guards `BambuConfig.buildplate_marker_detector`
+- **Reference**: Reports support for `BambuConfig.buildplate_marker_detector`
 
 #### has_spaghetti_detector_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether spaghetti detector control is supported by xcam telemetry
 - **Detection**: Bit 42 of `print.fun` (older firmware without `fun`: set `True` on the legacy `print.xcam.spaghetti_detector` key or the packed `print.xcam.cfg` form)
-- **Reference**: Guards `BambuConfig.spaghetti_detector`
+- **Reference**: Reports support for `BambuConfig.spaghetti_detector`
 
 #### has_purgechutepileup_detector_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether purge-chute pile-up detector control is supported by xcam telemetry
 - **Detection**: Bit 43 of `print.fun` (older firmware: legacy `print.xcam.pileup_detector` key or packed `print.xcam.cfg`)
-- **Reference**: Guards `BambuConfig.purgechutepileup_detector`
+- **Reference**: Reports support for `BambuConfig.purgechutepileup_detector`
 
 #### has_nozzleclumping_detector_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether nozzle-clumping detector control is supported by xcam telemetry
 - **Detection**: Bit 44 of `print.fun` (older firmware: legacy `print.xcam.clump_detector` key or packed `print.xcam.cfg`)
-- **Reference**: Guards `BambuConfig.nozzleclumping_detector`
+- **Reference**: Reports support for `BambuConfig.nozzleclumping_detector`
 
 #### has_airprinting_detector_support
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Indicates whether air-printing detector control is supported by xcam telemetry
 - **Detection**: Bit 45 of `print.fun` (older firmware: legacy `print.xcam.airprint_detector` key or packed `print.xcam.cfg`)
-- **Reference**: Guards `BambuConfig.airprinting_detector`
+- **Reference**: Reports support for `BambuConfig.airprinting_detector`
 
 ---
 
@@ -721,8 +729,8 @@ Root state object representing complete printer telemetry.
 #### active_ams_id
 - **Type**: `int`
 - **Telemetry**:
-  - Single-extruder (X1/P1/A1): Computed from `active_tray_id >> 2`
-  - Multi-extruder (H2D): `a_ext.assigned_to_ams_id` (physical AMS port assigned to the active extruder)
+  - Single-extruder (X1/P1/A1): `active_tray_id >> 2`, or the tray id itself for an AMS HT, 128 and up
+  - Multi-extruder (H2D): the active extruder's own [active_ams_id](#active_ams_id_1)
 - **Valid Range**: `-1` (no AMS), `0-3` (standard AMS), `128-131` (AMS HT)
 - **Purpose**: Currently active AMS unit ID
 - **Reference**: AMS slot addressing scheme
@@ -734,6 +742,7 @@ Root state object representing complete printer telemetry.
   - Single-extruder (X1/P1/A1): `print.ams.tray_now`; value `255` normalized to `-1`
 - **Valid Range**:
   - `0-15`: Standard AMS slots (4 trays × 4 units)
+  - `128-135`: AMS HT on a single-extruder printer, the unit's own id
   - `254-255`: External spool
   - `-1`: No tray
 - **Purpose**: Current filament tray identifier
@@ -744,7 +753,7 @@ Root state object representing complete printer telemetry.
 - **Type**: `TrayState` (IntEnum)
 - **Telemetry**:
   - Multi-extruder (H2D): Computed from extruder info/status
-  - Single-extruder (X1/P1/A1): Computed from `stage_id` — stage 24 → `LOADING`, stage 22 → `UNLOADING`, valid tray → `LOADED`, no tray → `UNLOADED`
+  - Single-extruder (X1/P1/A1): Computed from `stage_id` — stage 24 → `LOADING`, stage 22 → `UNLOADING`, an AMS tray → `LOADED`, no tray or an external holder (254/255) → `UNLOADED`
 - **Valid Values**:
   - `UNLOADED (0)`
   - `LOADED (1)`
@@ -862,7 +871,7 @@ Root state object representing complete printer telemetry.
 - **Purpose**: List of decoded HMS errors. bpm does not split active from historical entries: `severity` and `is_critical` come from the mask byte alone, so a stale code can read `Fatal`. A consumer that needs "active now" must apply its own rule (bambu-mcp keeps a `device_error` plus the first `device_hms` as active and marks the rest Historical).
 - **Update rule**: a `print` frame with no `hms` key (a `gcode_line` ACK, a partial `push_status`) keeps the previous entries. Only an explicit `"hms": []` clears the list. The `print_error` entry (`type: device_error`) is re-derived on every frame.
 - **Refused commands**: the printer refuses a load or unload in its `ams_change_filament` reply (`result: fail`, `err_code`), not in `print_error` or `hms`. bpm decodes the `err_code` with `decodeError` into a `command_error` entry, e.g. `HMS_0500-C04F` "The AMS is drying and cannot perform this operation at the moment." It survives the frames that rebuild the list, and goes when `load_filament` / `unload_filament` sends that command again, when the printer replies `result: success` to it (an accepted reply has not been captured yet), or when `clear_command_errors()` is called (BPA calls it when the user dismisses the alert). A reply with no `err_code` gives an entry with an empty `code` and the message "The printer refused the filament change."
-- **Buttons**: the `device_error` entry also carries `actions`, the buttons Bambu Studio shows for that `print_error` on this printer, in order: `[{"id", "name", "label", "command"}]` (`bambutools.hmsActions`). They come from `HMS_ACTIONS` in `bambucommands.py`, Studio's per-printer table (`hms_action_<first 3 of serial>.json`), generated by `bambu-mqtt/get_hms_actions.py`. It holds a table for each of the 15 serial prefixes in [`PrinterModel`](#printermodel), at ver `202611031719` (`32X` at `202611031725`). A printer with no table gets `[]`. Studio's retry codes (`HMS_RETRY_CODES`: `0701-8004`, `0701-8005`, `0701-8007`, `0701-8012`, `0702-8012`, `0703-8012`, `07FF-8012`, `07FF-8013`) get Retry (`resume`) and Confirm (`clean_print_error`) on any printer instead of the table, and `0300-8002`/`8003`/`800A` add View Liveview. Ids Studio does not know are dropped. `command` is `resume`, `done` or `abort` (an `ams_control` param), `clean_print_error`, `assistant` (open the error's `url`) or `close` (send nothing), and empty for a button whose command bpm does not send (e.g. `RESUME_PRINTING_PROBELM_SOLVED`, which Studio sends as `command_hms_resume`). Press one with `BambuPrinter.send_hms_action(id)`. Examples: `07FFC006` gives `CONTINUE`; `07FF8007` gives `FILAMENT_EXTRUDED` and `RETRY_FILAMENT_EXTRUDED`.
+- **Buttons**: the `device_error` entry also carries `actions`, the buttons Bambu Studio shows for that `print_error` on this printer, in order: `[{"id", "name", "label", "command"}]` (`bambutools.hmsActions`). They come from `HMS_ACTIONS` in `bambucommands.py`, Studio's per-printer table (`hms_action_<first 3 of serial>.json`), generated by `bambu-mqtt/get_hms_actions.py`. It holds a table for each of the 15 serial prefixes in [`PrinterModel`](#printermodel), at ver `202611031719` (`32X` at `202611031725`). A printer with no table gets `[]`. Studio's retry codes (`HMS_RETRY_CODES`: `0701-8004`, `0701-8005`, `0701-8007`, `0701-8012`, `0702-8012`, `0703-8012`, `07FF-8012`, `07FF-8013`) get Retry (`resume`) and Confirm (`clean_print_error`) on any printer instead of the table, and `0300-8002`/`8003`/`800A` add View Liveview. Ids Studio does not know are dropped. `command` is `resume`, `done` or `abort` (an `ams_control` param), `clean_print_error`, `assistant` (open the error's `url`) or `close` (send nothing), and empty for a button whose command bpm does not send (e.g. `RESUME_PRINTING_PROBELM_SOLVED`, which Studio sends as `command_hms_resume`). Press one with `BambuPrinter.send_hms_action(id)`. Examples: `07FFC006` gives `CONTINUE`; `07FF8007` gives `FILAMENT_EXTRUDED` and `RETRY_FILAMENT_EXTRUDED` (on an H3C: `RETRY_PROBLEM_SOLVED` and `CHECK_ASSISTANT`).
 - **Reference**: BambuStudio HMS system, ha-bambulab error decoding
 - **MQTT Structure**: [MQTT Protocol Reference](mqtt-protocol-reference.md)
 
@@ -886,8 +895,7 @@ Root state object representing complete printer telemetry.
 
 ### Top-Level MQTT Fields (Raw)
 
-These fields appear in `print.push_status` payloads and are consumed directly,
-mapped into other attributes, or used as runtime control/diagnostic inputs.
+These fields appear in `print.push_status` payloads. bpm reads some of them; `fan_gear`, `stg`, `filam_bak`, `ams_rfid_status`, `fail_reason`, `online`, `upgrade_state`, `force_upgrade`, `ipcam`, `net` and `upload` are listed for reference and not read.
 
 #### ams
 - **Type**: `dict`
@@ -969,6 +977,8 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 | `extruder` | dict | [Extruder subsystem block (`print.device.extruder`)](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambustate.py#L223) |
 | `ctc` | dict | [Chamber thermal controller block (`print.device.ctc`)](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambustate.py#L224) |
 | `airduct` | dict | [Airduct subsystem block (`print.device.airduct`)](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambustate.py#L225) |
+| `nozzle` | dict | Nozzle block; `info[]` gives each nozzle's `id`, `type`, `diameter` |
+| `ext_tool` | dict | Toolhead extension-tool block: `type`, `mount_3d`, `calib` |
 
 #### device_extruder
 - **Type**: `dict`
@@ -1020,7 +1030,7 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 - **Telemetry**: `print.mc_remaining_time`
 - **Unit**: minutes
 - **Purpose**: Raw remaining-time estimate from firmware
-- **Mapped To**: [remaining_minutes](#remaining_minutes)
+- **Mapped To**: [remaining_minutes](#remaining_minutes_1)
 
 #### cooling_fan_speed
 - **Type**: `str | int`
@@ -1069,6 +1079,7 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 | `k` | float \| None | [Pressure advance K; None when there is no reading](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1739) |
 | `n` | int | [N coefficient paired with K-factor](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1757) |
 | `cali_idx` | int | [Selected calibration profile index](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1281) |
+| `total_len` | int | Total filament length |
 | `tag_uid` | string | [RFID tag UID](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1757) |
 | `tray_id_name` | string | [Human-readable/user tray name](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1004) |
 | `tray_info_idx` | string | [Filament preset index](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1002) |
@@ -1135,7 +1146,7 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 - **Type**: `int`
 - **Telemetry**: `print.home_flag`
 - **Purpose**: Packed option bitfield for device behavior toggles
-- **Mapped To**: [sound_enable](#sound_enable), [auto_recovery](#auto_recovery), [auto_switch_filament](#auto_switch_filament), [filament_tangle_detect](#filament_tangle_detect), [calibrate_remain_flag](#calibrate_remain_flag)
+- **Mapped To**: [sound_enable](#sound_enable), [auto_recovery](#auto_recovery), [auto_switch_filament](#auto_switch_filament), [filament_tangle_detect](#filament_tangle_detect), [calibrate_remain_flag](#calibrate_remain_flag), [nozzle_blob_detect](#nozzle_blob_detect), [air_print_detect](#air_print_detect), and the matching `has_*_support` flags in [PrinterCapabilities](#printercapabilities)
 
 #### online
 - **Type**: `dict`
@@ -1222,6 +1233,9 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 | ----- | ---- | ----------- |
 | `buildplate_marker_detector` | bool | [Buildplate marker detector state](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambuprinter.py#L1855) |
 | `first_layer_inspector` | bool | [First-layer inspector/lidar capability state](https://github.com/synman/bambu-printer-manager/blob/devel/src/bpm/bambustate.py#L247) |
+| `cfg` | int | Packed detector enable and sensitivity bits |
+| `spaghetti_detector`, `pileup_detector`, `clump_detector`, `airprint_detector` | bool | Detector state when there is no `cfg` |
+| `print_halt` | bool | Without `cfg`, sets that detector's sensitivity to `medium` |
 
 #### net
 - **Type**: `dict`
@@ -1269,7 +1283,7 @@ mapped into other attributes, or used as runtime control/diagnostic inputs.
 #### spools
 - **Type**: `list[BambuSpool]`
 - **Telemetry**: Aggregated from AMS trays and external spools
-- **Purpose**: All filament spools with properties. The list holds the AMS spools in frame order, then external holders 254 and 255, each at most once.
+- **Purpose**: All filament spools with properties. The list holds the AMS spools in frame order, then external holders 254 and 255, each at most once. AMS spools are rebuilt only from a frame whose `ams_exist_bits` names at least one unit.
 - **Reference**: See [BambuSpool](#bambuspool) section / [Code Reference](reference/bpm/bambuspool.md#bpm.bambuspool.BambuSpool)
 - **MQTT Structure**: [MQTT Protocol Reference](mqtt-protocol-reference.md)
 
@@ -1315,14 +1329,14 @@ Physical extruder/toolhead state.
 
 #### temp
 - **Type**: `float`
-- **Telemetry**: `extruder.info[].temp` (unpacked via [`unpackTemperature()`](reference/bpm/bambutools.md#bpm.bambutools.unpackTemperature))
+- **Telemetry**: `extruder.info[].temp` (unpacked via [`unpackTemperature()`](reference/bpm/bambutools.md#bpm.bambutools.unpackTemperature)); `print.nozzle_temper` on single-extruder printers
 - **Unit**: °C
 - **Purpose**: Current extruder temperature
 - **Reference**: BambuStudio thermal monitoring
 
 #### temp_target
 - **Type**: `int`
-- **Telemetry**: `extruder.info[].temp` (high 16 bits)
+- **Telemetry**: `extruder.info[].temp` (high 16 bits); `print.nozzle_target_temper` on single-extruder printers
 - **Unit**: °C
 - **Purpose**: Target extruder temperature
 - **MQTT Control**: [Set Nozzle Temperature Target](mqtt-protocol-reference.md#set-nozzle-temperature-target)
@@ -1379,9 +1393,27 @@ Physical extruder/toolhead state.
 - **Telemetry**:
   - Multi-extruder (H2D): Computed from `extruder.info[].hnow`, `extruder.info[].snow`
   - Single-extruder (id == SINGLE_EXTRUDER): `print.ams.tray_now`
-- **Valid Range**: `-1`, `0-15`, `254-255`
+- **Valid Range**: `-1`, `0-15`, `128-135` (AMS HT, single-extruder only), `254-255`
 - **Purpose**: Currently active tray for this extruder
 - **Reference**: BambuStudio tray tracking algorithm
+
+#### active_ams_id
+- **Type**: `int`
+- **Telemetry**:
+  - Multi-extruder (H2D): the high byte of `extruder.info[].snow`
+  - Single-extruder (id == SINGLE_EXTRUDER): not set, `-1`
+- **Valid Range**: `-1` (no tray, external holder), `0-3`, `128-135` (AMS HT)
+- **Purpose**: AMS unit the active tray is in. Two units can feed one extruder, so it can differ from `assigned_to_ams_id`
+- **Reference**: BambuStudio extruder parsing
+
+#### target_ams_id
+- **Type**: `int`
+- **Telemetry**:
+  - Multi-extruder (H2D): the high byte of `extruder.info[].star`
+  - Single-extruder (id == SINGLE_EXTRUDER): not set, `-1`
+- **Valid Range**: Same as [active_ams_id](#active_ams_id_1)
+- **Purpose**: AMS unit the target tray is in
+- **Reference**: BambuStudio extruder parsing
 
 #### target_tray_id
 - **Type**: `int`
@@ -1395,8 +1427,8 @@ Physical extruder/toolhead state.
 #### tray_state
 - **Type**: `TrayState` (IntEnum)
 - **Telemetry**:
-  - Multi-extruder (H2D): Computed from `state` + `status` combination. An idle extruder keeps the previous state of the extruder with the same `id`, and a fresh default when there is none, so the single-extruder placeholder a partial first frame builds is never inherited.
-  - Single-extruder (id == SINGLE_EXTRUDER): Computed from `stage_id` — stage 24 → `LOADING`, stage 22 → `UNLOADING`, valid tray → `LOADED`, no tray → `UNLOADED`
+  - Multi-extruder (H2D): Computed from `state` + `status` combination. An idle, empty extruder is `UNLOADED`. Any other idle extruder keeps the previous state of the extruder with the same `id`, and a fresh default when there is none, so the single-extruder placeholder a partial first frame builds is never inherited.
+  - Single-extruder (id == SINGLE_EXTRUDER): Computed from `stage_id` — stage 24 → `LOADING`, stage 22 → `UNLOADING`, an AMS tray → `LOADED`, no tray or an external holder (254/255) → `UNLOADED`
 - **Purpose**: Loading state for this extruder's tray
 - **Reference**: State machine derived from BambuStudio
 
@@ -1404,7 +1436,7 @@ Physical extruder/toolhead state.
 - **Type**: `int`
 - **Telemetry**:
   - Multi-extruder (H2D): Set when AMS unit reports H2D extruder assignment
-  - Single-extruder: Computed as `active_tray_id >> 2` when a valid tray is loaded; `-1` when no tray (external spool or idle)
+  - Single-extruder: `active_tray_id >> 2`, or the tray id itself for an AMS HT, when a valid tray is loaded; `-1` when no tray (external spool or idle)
 - **Valid Range**: `-1`, `0-3`, `128-131`
 - **Purpose**: AMS unit assigned to this extruder
 - **Reference**: BambuStudio dual-extruder AMS routing
@@ -1437,14 +1469,14 @@ Normalized nozzle material, diameter, and flow-family metadata, built from eithe
 #### flow
 - **Type**: `NozzleFlowType` (Enum)
 - **Default**: `NozzleFlowType.UNKNOWN`
-- **Telemetry**: Parsed from the encoded nozzle identifier's second character (`nozzle.info[].id`, e.g. `HS00-0.4`), or forced to `NozzleFlowType.STANDARD` on the single-extruder fallback path
+- **Telemetry**: Parsed from the encoded identifier in `nozzle.info[].type` / `print.nozzle_type` or `nozzle_id`; `NozzleFlowType.STANDARD` is the default on the single-extruder fallback path when neither carries a flow code
 - **Purpose**: Nozzle flow family (standard / high-flow / TPU high-flow)
 - **Reference**: See [NozzleFlowType](#nozzleflowtype)
 
 #### encoded_id
 - **Type**: `str`
 - **Default**: `""`
-- **Telemetry**: `nozzle.info[].id` (e.g. `"HS00-0.4"`), or `print.nozzle_id` on single-extruder printers
+- **Telemetry**: `print.nozzle_id` on single-extruder printers (e.g. `"HS00-0.4"`). On multi-extruder printers it holds `nozzle.info[].id`, the integer nozzle id, as text
 - **Purpose**: Raw encoded nozzle identifier, when the printer reports one
 
 #### telemetry_type_raw
@@ -1455,7 +1487,7 @@ Normalized nozzle material, diameter, and flow-family metadata, built from eithe
 
 ### Methods
 
-- **`from_telemetry(nozzle_type, nozzle_diameter, nozzle_id=None, flow_type=NozzleFlowType.UNKNOWN)`**: builds an instance from raw telemetry fields, resolving `material`/`flow` from `nozzle_type` first and, when still unknown, from a parseable `nozzle_id`.
+- **`from_telemetry(nozzle_type, nozzle_diameter, nozzle_id=None, flow_type=NozzleFlowType.UNKNOWN)`**: builds an instance from raw telemetry fields, resolving `material` from `nozzle_type` first and, when still unknown, from a parseable `nozzle_id`; a flow code in `nozzle_id` overrides one from `nozzle_type`.
 - **`to_identifier()`**: returns `encoded_id` when present; otherwise builds one from `material`/`flow`/`diameter_mm` via [`build_nozzle_identifier()`](reference/bpm/bambutools.md#bpm.bambutools.build_nozzle_identifier). Returns `""` when `flow` is `UNKNOWN`.
 
 ---
@@ -1590,7 +1622,7 @@ All attributes below are extracted from the 32-bit `ams[].info` hex value.
 - **Size**: `4` for standard AMS, `1` for AMS HT
 - **Bit Mapping**:
   - Standard AMS (id 0-3): shift = `4 * id`, check 4 bits
-  - AMS HT (id 128-131): shift = `16 + (4 * (id - 128))`, check 1 bit
+  - AMS HT (id 128-131): shift = `16 + (id - 128)`, check 1 bit
 - **Purpose**: Which tray slots have filament present
 - **Reference**: BambuStudio tray existence detection
 
@@ -1718,6 +1750,7 @@ All environmental, thermal, and fan control data.
 - **Telemetry**: `print.device.ctc.info.temp` (unpacked) or `print.chamber_temper`
 - **Unit**: °C
 - **Purpose**: Current chamber temperature
+- **Override**: with no CTC block, `chamber_temper` is ignored when [`BambuConfig.external_chamber`](#external_chamber) is True; `BambuPrinter.set_chamber_temp(value)` injects the reading
 - **Reference**: BambuStudio CTC decoding
 
 #### chamber_temp_target
@@ -1787,7 +1820,7 @@ All fan speeds are scaled 0-100%.
 - **Unit**: %
 - **Purpose**: Auxiliary fan speed
 - **Reference**: BambuStudio fan control
-- **MQTT Control**: [Aux Fan (Hotend Cooling)](mqtt-protocol-reference.md#aux-fan-hotend-cooling)
+- **MQTT Control**: [Aux Fan (Chamber Recirculation)](mqtt-protocol-reference.md#aux-fan-chamber-recirculation)
 
 #### exhaust_fan_speed_percent
 - **Type**: `int`
@@ -1929,7 +1962,7 @@ Filament spool properties and state.
 #### color
 - **Type**: `str`
 - **Telemetry**: `tray[].tray_color` (hex code converted via `webcolors`)
-- **Format**: Hex `#RRGGBB` or color name
+- **Format**: color name, else hex `#RRGGBBAA` as the tray reports it; `""` when it reports none
 - **Purpose**: Filament color
 - **Reference**: BambuStudio color handling
 
@@ -1938,7 +1971,7 @@ Filament spool properties and state.
 - **Telemetry**: `tray[].tray_info_idx`
 - **Purpose**: Filament preset index in Bambu Studio
 - **Reference**: BambuStudio filament database indexing
-- **Catalog**: `bambucommands.FILAMENT_CATALOG` is keyed by this value. It is generated from Bambu Studio's system filament profiles by `bambu-mqtt/get_filament_data.py`. Each entry carries name, vendor, `filament_type`, nozzle and plate temperatures, and Studio's AMS drying preset:
+- **Catalog**: `bambucommands.FILAMENT_CATALOG` is a list whose entries carry this value as `tray_info_idx`. It is generated from Bambu Studio's system filament profiles by `bambu-mqtt/get_filament_data.py`. Each entry carries name, vendor, `filament_type`, nozzle and plate temperatures, and Studio's AMS drying preset:
   - `drying_temp_idle` / `drying_hours_idle`, `drying_temp_print` / `drying_hours_print`: dicts keyed by `AMSModel` name (`AMS_2_PRO`, `AMS_HT`). Temperatures are °C. Times are **hours**, the unit of the `ams_filament_drying` command's `duration`.
   - `drying_full_dry`: the AMS models Studio says can dry this filament completely.
   - `drying_heat_distortion_temp`, `drying_softening_temp`: °C. Studio warns above the first and sends the second as the command's `cooling_temp`.
@@ -1947,7 +1980,7 @@ Filament spool properties and state.
 
 #### bed_temp
 - **Type**: `int`
-- **Telemetry**: `tray[].bed_temp` or `tray[].bed_temp_type`
+- **Telemetry**: `tray[].bed_temp`
 - **Unit**: °C
 - **Purpose**: Recommended bed temperature
 - **Reference**: BambuStudio filament profiles
@@ -2002,7 +2035,7 @@ Filament spool properties and state.
 #### remaining_percent
 - **Type**: `int`
 - **Telemetry**: `tray[].remain`
-- **Valid Range**: `0-100`
+- **Valid Range**: `0-100`; `-1` when the tray reports none, and always for an external spool or an AMS Lite slot
 - **Unit**: %
 - **Purpose**: Estimated remaining filament
 - **Reference**: BambuStudio filament tracking
@@ -2096,13 +2129,13 @@ Details of the associated project (3MF file) including metadata and identificati
   - `thumbnail` (`str`) — `data:image/png;base64,...`, from `Metadata/plate_N.png`
   - `topimg` (`str`) — `data:image/png;base64,...`, from `Metadata/top_N.png`
   - `map` (`dict`) — full `Metadata/plate_N.json` content, including `filament_ids`, `filament_colors`, and `bbox_objects` (each enriched with an integer `id` from `slice_info.config`'s `identify_id`)
-  - `map.bbox_objects` - Array of objects in the model; each entry carries the slicer's own keys plus `id` (`int`, `identify_id` from `slice_info.config`, added by `get_project_info`), `name` (`str`, slicer object name) and `val` (`list`, bounding-box extents `[x_min, y_min, x_max, y_max]`). Used with [Skip Objects During Print](mqtt-protocol-reference.md#skip-objects-during-print) — the `id` values are passed directly to `BambuPrinter.skip_objects`.
+  - `map.bbox_objects` - Array of objects in the model; each entry carries the slicer's own keys plus `id` (`int`, `identify_id` from `slice_info.config`, added by `get_project_info`), `name` (`str`, slicer object name) and `bbox` (`list`, bounding-box extents `[x_min, y_min, x_max, y_max]`). Used with [Skip Objects During Print](mqtt-protocol-reference.md#skip-objects-during-print) — the `id` values are passed directly to `BambuPrinter.skip_objects`.
   - `map.bed_type` - Type of print bed (e.g., "textured_plate")
   - `filament` (`list[dict]`) - Array of filaments with `id` (1-indexed), `type`, `color` (`#RRGGBB`). Filament IDs correlate with `ams_mapping` / `filament_extruders` / `external_spool_trays` positions.
   - `ams_mapping` (`list[str]`) — **NOT tray IDs.** A placeholder in the SHAPE of `BambuPrinter.print_3mf_file`'s `ams_mapping` parameter: index `id - 1` holds `str(id)` for every filament in `filament`, `"-1"` fills the gaps. The 3mf carries no tray ids — its `filament_maps` value (kept separately as `filament_extruders`) is the slicer's per-filament *extruder* choice, not an AMS slot — so a real tray-id mapping must be resolved against the spools currently loaded on the printer before being passed to `print_3mf_file`.
   - `filament_extruders` (`list[int]`) — the slicer's 1-based logical extruder per filament, at index `id - 1`, from `filament_maps` in `slice_info.config`. Empty when absent.
   - `physical_extruder_map` (`list[int]`) — physical extruder per logical extruder, from the plate gcode's config block: `0` main, `1` deputy. Empty when absent. On H2D it is `[1, 0]`, so logical extruder 1 is the LEFT extruder.
-  - `external_spool_trays` (`list[int]`) — the external spool holder feeding each filament, at index `id - 1`: `255` main (right on H2D), `254` deputy (left on H2D), `-1` unused/unmapped. Derived on every read from the printer's nozzle count (`has_two_nozzles()`) via `resolve_external_spool_trays()`; never written to the metadata cache.
+  - `external_spool_trays` (`list[int]`) — the external spool holder feeding each filament, at index `id - 1`: `255` main (right on H2D), `254` deputy (left on H2D), `-1` unused/unmapped. Derived on every read; never written to the metadata cache. A single-nozzle printer gets `255` for every used filament (do not join it to `BambuSpool.slot_id`, which is `254` there); a two-nozzle printer resolves it via `resolve_external_spool_trays()`, and gets `[]` when the plate lacks the extruder data.
   - `slicer_settings` (`dict`) — `enable_support`, `support_type`, `brim_type`, `brim_width`, `raft_layers`, `sparse_infill_density`, `wall_loops`, `layer_height`, `initial_layer_height`, from `Metadata/project_settings.config`. Every key is always present: each falls back to a hard-coded default (`enable_support`/`raft_layers`/`brim_width`: `"0"`, `support_type`: `"normal"`, `brim_type`: `"no_brim"`, `sparse_infill_density`: `"15%"`, `wall_loops`: `"2"`, `layer_height`/`initial_layer_height`: `"0.2"`) when that file is absent from the 3mf or lacks that key.
 - **AMS Mapping Correlation** (`ams_mapping` is a filament-id placeholder, not a tray id — see above):
 
@@ -2143,7 +2176,7 @@ Details of the currently active job running on the printer, including progress, 
 - **Default**: `ProjectInfo()` (empty instance)
 - **Purpose**: The 3MF details for the active job
 - **Reference**: See [ProjectInfo](#projectinfo) section
-- **Update**: Populated via [`get_project_info()`](reference/bpm/bambuproject.md#bpm.bambuproject.get_project_info) method. When the FTPS lookups find nothing on an H2 series or P2S and the layer count is known, a background thread reads the running job's project over the file tunnel with [`job_project_info()`](reference/bpm/bambuproject.md#bpm.bambuproject.job_project_info) and sets a `partial` `ProjectInfo`. It is accepted only when its plate and layer count match the job, since the printer can still hold the previous job's project while a new one prepares. A miss is retried once, when the job reaches `RUNNING`. The result is not persisted in the job record. An A1 or P1 never opens the tunnel, because their port 6000 is the camera
+- **Update**: Populated via [`get_project_info()`](reference/bpm/bambuproject.md#bpm.bambuproject.get_project_info) method. When the FTPS lookups find nothing on an H2 series, P2S, X2D or H3C and the layer count is known, a background thread reads the running job's project over the file tunnel with [`job_project_info()`](reference/bpm/bambuproject.md#bpm.bambuproject.job_project_info) and sets a `partial` `ProjectInfo`. It is accepted only when its plate and layer count match the job, since the printer can still hold the previous job's project while a new one prepares. A miss is retried once, when the job reaches `RUNNING`. The result is not persisted in the job record. An A1 or P1 never opens the tunnel, because their port 6000 is the camera
 - **Note**: A new job that arrives with no `project_file` frame (a touchscreen start) empties `project_info` and resets `project_info_fetch_attempted` and `plate_num_assumed` as it enters `PREPARE` or `RUNNING`, so the job before's project never carries over. When `gcode_state` transitions to `PREPARE` or `RUNNING` with `project_info` empty (typically after a process restart), BPM first tries the persisted job record, then a fallback FTP lookup that searches the SD card 3MF file list by `subtask_name` and calls `get_project_info()`. Guarded by `project_info_fetch_attempted` to prevent repeated FTP calls on every MQTT push_status message.
 - **Persisted job record** (GH #59): a job started at the printer's screen reports an empty `subtask_name`, so the name lookup cannot find it. Every successful `project_file` frame therefore clears the previous record and the previous job's `project_info` (and resets `project_info_fetch_attempted`, so the new job gets its own name lookup), and, when bpm can read the file, writes a new one to `<bpm_cache_path>/<serial>/job/active.json` (path, md5, plate, `plate_num_assumed`). The name lookup and the metadata cache fallback write the same record for the file they find. An unreadable path, such as the internal eMMC URL `file:///userdata/…` a touchscreen reprint sends, writes no record. A recovery whose fetch fails still falls through to the name lookup. That lookup searches the SD/USB tree by file name: first the file name of the `project_file` `url` (a touchscreen history start sends `file:///userdata/model/history/<file>` and the project title as `subtask_name`, while the same `<file>` often sits on the card), then `subtask_name` itself when it already ends in `.3mf` (an A1 touchscreen start sends no `project_file` and names the file, extension included, as `subtask_name`), then `<subtask_name>.gcode.3mf` and `<subtask_name>.3mf`. The fixed staging name `project_file.gcode.3mf` is never looked up. Once the job is `RUNNING` with a task id and a layer count, the record is sealed with a fingerprint of `task_id`, `gcode_file`, `subtask_name` and `total_layer_num`. After a restart it is used only when that fingerprint matches live telemetry. An unsealed record or any mismatch deletes it and leaves `project_info` empty. The record outlives the job: it is kept through `FINISH` and `FAILED`, so a process that starts while the printer shows an ended job restores that job's `project_info` from it, with no FTPS. It stops trying once a `project_file` frame announces the next job, which the printer can send while still reporting `FINISH`, so the new job keeps its own name lookup. For an ended job the match leaves out `gcode_file`, which the A1 reports empty once a job ends. The record is deleted when the printer reports `IDLE`, including as the first status after a start. Known limit: the A1 reports `task_id` `"0"` for every job, so there the other three fields carry the match.
 
@@ -2151,6 +2184,11 @@ Details of the currently active job running on the printer, including progress, 
 - **Type**: `bool`
 - **Default**: `False`
 - **Purpose**: Guards the fallback `project_info` fetch so FTP is only attempted once per job, preventing repeated FTP calls on every MQTT push_status message while `project_info.id` is empty
+
+#### plate_num_assumed
+- **Type**: `bool`
+- **Default**: `False`
+- **Purpose**: True when the printer named no plate for this job and its `.3mf` has more than one, so `project_info` shows the file's first plate, which may not be the one printing
 
 #### project_file_command
 - **Type**: `dict`
@@ -2228,6 +2266,7 @@ Details of the currently active job running on the printer, including progress, 
 - **Type**: `float`
 - **Default**: `-1.0` (unset)
 - **Purpose**: Wall-clock timestamp (`time.time()`) of when this job started
+- **Reset**: to `-1.0`, with the persisted file deleted, when the job reaches `FINISH` or `FAILED`
 - **Reference**: Set on PREPARE/RUNNING state transition; loaded from
   `{bpm_cache_path}/<serial>/elapsed/<job_key>.json` (default `~/.bpm/<serial>/elapsed/<job_key>.json`) on restart so
   the anchor survives process restarts. Use `max(0, time.time() - wall_start_time)` when computing
@@ -2264,7 +2303,7 @@ Details of the currently active job running on the printer, including progress, 
 #### plate_num
 - **Type**: `int`
 - **Default**: `-1`
-- **Telemetry**: Parsed from a `plate_(\d{1,2})` match on the `project_file` command's `param` (defaults to `1` when the command carries no plate number), or the same pattern against `active_job_info.gcode_file` during the fallback name-lookup path
+- **Telemetry**: Parsed from a `plate_(\d{1,2})` match on the `project_file` command's `param` (defaults to `1` when the command carries no plate number), or set from the persisted job record or the file-tunnel read
 - **Valid Range**: `1-N` or `-1` (unknown)
 - **Purpose**: The plate number this job is targeting
 - **Reference**: `BambuPrinter._on_message` `project_file` command handling
@@ -2607,11 +2646,11 @@ A model's series is the first two characters of its `PrinterModel` name. Three b
 | Value | Name | Description |
 |-------|------|-------------|
 | 0 | AUTO_RECOVERY | Resume print automatically after power loss or hardware fault. |
-| 1 | FILAMENT_TANGLE_DETECT | Pause if AMS sensors detect a filament tangle. AMS-only; no effect on external spool prints. Guarded by `has_filament_tangle_detect_support`. |
-| 2 | SOUND_ENABLE | Enable audible beep notifications for print events. Guarded by `has_sound_enable_support`. |
+| 1 | FILAMENT_TANGLE_DETECT | Pause if AMS sensors detect a filament tangle. AMS-only; no effect on external spool prints. Support is reported by `has_filament_tangle_detect_support`; `set_print_option` does not check it. |
+| 2 | SOUND_ENABLE | Enable audible beep notifications for print events. Support is reported by `has_sound_enable_support`; `set_print_option` does not check it. |
 | 3 | AUTO_SWITCH_FILAMENT | Auto-switch to another AMS slot when the active spool runs out, if a slot with the same filament type AND color is available. AMS-hosted spools only. |
-| 4 | NOZZLE_BLOB_DETECT | Legacy firmware-level (home_flag) nozzle blob detection. On supported printers, prefer `set_nozzleclumping_detector()` (xcam AI) which adds sensitivity control. Guarded by `has_nozzle_blob_detect_support`. |
-| 5 | AIR_PRINT_DETECT | Legacy firmware-level (home_flag) air-printing detection. On supported printers, prefer `set_airprinting_detector()` (xcam AI) which adds sensitivity control. Guarded by `has_air_print_detect_support`. |
+| 4 | NOZZLE_BLOB_DETECT | Legacy firmware-level (home_flag) nozzle blob detection. On supported printers, prefer `set_nozzleclumping_detector()` (xcam AI) which adds sensitivity control. Support is reported by `has_nozzle_blob_detect_support`; `set_print_option` does not check it. |
+| 5 | AIR_PRINT_DETECT | Legacy firmware-level (home_flag) air-printing detection. On supported printers, prefer `set_airprinting_detector()` (xcam AI) which adds sensitivity control. Support is reported by `has_air_print_detect_support`; `set_print_option` does not check it. |
 
 ### ServiceState
 **Source**: `src/bpm/bambutools.py`
@@ -2758,14 +2797,15 @@ process restarts. All BPM on-disk state should use these functions.
 
 | Function | Purpose |
 |----------|---------|
+| `printer_cache_dir(bpm_cache_path, serial_number) → Path` | One printer's own cache folder, `bpm_cache_path/<serial>`; `bpm_cache_path` itself when no serial is set. |
 | `make_cache_key(raw, max_len=80) → str \| None` | Sanitize any raw string (subtask name, gcode path, etc.) into a filesystem-safe filename stem. Returns `None` for empty input. |
-| `cache_write(cache_dir, key, value)` | Persist a JSON-serializable value to `cache_dir/<key>.json`. Creates the directory if needed. Silent on error. |
+| `cache_write(cache_dir, key, value)` | Persist a JSON-serializable value to `cache_dir/<key>.json`. Creates the directory if needed. Never raises; logs a warning on error. |
 | `cache_read(cache_dir, key, default=None)` | Load a persisted value from `cache_dir/<key>.json`. Returns `default` on any error or cache miss. |
-| `cache_delete(cache_dir, key)` | Remove `cache_dir/<key>.json`. Silent on error or missing file. |
+| `cache_delete(cache_dir, key)` | Remove `cache_dir/<key>.json`. Silent on a missing file; other errors are logged at debug and not raised. |
 
 **Usage pattern:**
 ```python
-cache_dir = self.config.bpm_cache_path / "<subdir>"
+cache_dir = printer_cache_dir(self.config.bpm_cache_path, self.config.serial_number) / "<subdir>"
 key       = make_cache_key(raw_identifier)        # returns None if empty
 cache_write(cache_dir, key, {"field": value})
 data      = cache_read(cache_dir, key)             # None = miss
@@ -2802,6 +2842,10 @@ surface area and links each area to its documentation section.
 | `FtpListItem` | Covered in FTPS class index below |
 | `ImplicitTLS` | Covered in FTPS class index below |
 | `IoTFTPSClient` | Covered in FTPS class index below |
+| `DiscoveredPrinter` | One parsed SSDP reply; `fromData` (`bambudiscovery.py`) |
+| `BambuDiscovery` | SSDP discovery; `start`, `stop`, `discovered_printers`, `running` |
+| `FileTunnel` | Read-only `:6000` client; `project_member`, `close` (`filetunnel.py`) |
+| `FileTunnelError` | Raised when the tunnel cannot be opened or a read fails |
 
 ### Non-Printer Methods / Constructors
 
@@ -2810,7 +2854,7 @@ surface area and links each area to its documentation section.
 | [`BambuConfig`](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig) | [`__post_init__`](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig.__post_init__), [`set_new_bpm_cache_path`](reference/bpm/bambuconfig.md#bpm.bambuconfig.BambuConfig.set_new_bpm_cache_path) |
 | [`BambuState`](reference/bpm/bambustate.md#bpm.bambustate.BambuState) | [`fromJson`](reference/bpm/bambustate.md#bpm.bambustate.BambuState.fromJson) |
 | [`NozzleCharacteristics`](reference/bpm/bambustate.md#bpm.bambustate.NozzleCharacteristics) | `from_telemetry` (classmethod), `to_identifier` |
-| `bambuproject` | `get_3mf_entry_by_name`, `get_3mf_entry_by_id`, [`get_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.get_project_info), [`get_all_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.get_all_project_info), [`job_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.job_project_info), module helpers `get_nodes_by_plate_id`, `_to_int_list` |
+| `bambuproject` | `get_3mf_entry_by_name`, `get_3mf_entry_by_id`, [`get_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.get_project_info), [`get_all_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.get_all_project_info), [`job_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.job_project_info), `project_metadata_dir`, `project_cache_name`, `cached_project_info`, `cached_project_md5`, module helpers `get_nodes_by_plate_id`, `_to_int_list` |
 | [`get_project_info`](reference/bpm/bambuproject.md#bpm.bambuproject.get_project_info) internal helpers | `_split_config_list`, `_extract_list_from_config`, `_extract_list_from_gcode_header`, `_read_gcode_config_block`, `_attach_external_spool_trays`, `_normalize_hex_color`, `_ensure_ams_mapping` |
 
 ### [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) Public Methods
@@ -2818,8 +2862,8 @@ surface area and links each area to its documentation section.
 | Category | Methods |
 |----------|---------|
 | Session lifecycle | `start_session`, `pause_session`, `resume_session`, `quit`, `refresh`, `rename_printer` |
-| Temperature/fans | `set_bed_temp_target`, `set_nozzle_temp_target`, `set_chamber_temp`, `set_chamber_temp_target`, `set_part_cooling_fan_speed_target_percent`, `set_aux_fan_speed_target_percent`, `set_exhaust_fan_speed_target_percent`, `set_enhanced_cooling_fan_speed_target_percent` |
-| Filament / AMS | `unload_filament`, `load_filament`, `set_ams_user_setting`, `set_spool_k_factor`, `set_spool_details`, `send_ams_control_command`, `turn_on_ams_dryer`, `turn_off_ams_dryer`, `refresh_spool_rfid`, `select_extrusion_calibration_profile`, `get_current_bind_list`, `refresh_nozzles` |
+| Temperature/fans | `set_bed_temp_target`, `set_nozzle_temp_target`, `set_chamber_temp`, `set_chamber_temp_target`, `set_part_cooling_fan_speed_target_percent`, `set_aux_fan_speed_target_percent`, `set_exhaust_fan_speed_target_percent`, `set_enhanced_cooling_fan_speed_target_percent`, `set_exhaust_fan_speed`, `set_air_filtration` |
+| Filament / AMS | `unload_filament`, `load_filament`, `set_ams_user_setting`, `set_spool_k_factor`, `set_spool_details`, `send_ams_control_command`, `turn_on_ams_dryer`, `turn_off_ams_dryer`, `refresh_spool_rfid`, `select_extrusion_calibration_profile`, `get_current_bind_list`, `refresh_nozzles`, `read_extrusion_calibrations` |
 | Print control | `print_3mf_file`, `stop_printing`, `pause_printing`, `resume_printing`, `set_print_option`, `set_active_tool`, `set_nozzle_details`, `set_buildplate_marker_detector`, `set_spaghetti_detector`, `set_purgechutepileup_detector`, `set_nozzleclumping_detector`, `set_airprinting_detector`, `skip_objects` |
 | Error handling | `clean_print_error`, `clean_print_error_uiop`, `clear_command_errors`, `send_hms_action` |
 | Raw/send helpers | `send_gcode`, `send_anything` |
@@ -2842,6 +2886,7 @@ surface area and links each area to its documentation section.
 | `active_job_info` | Current parsed [`ActiveJobInfo`](reference/bpm/bambuproject.md#bpm.bambuproject.ActiveJobInfo) |
 | `internalException` | Last internal exception getter |
 | `cached_sd_card_contents`, `cached_sd_card_3mf_files` | SD card cache getters |
+| `last_good_sd_card_3mf_files` | `.3mf` files from the last SD card listing that succeeded |
 | `skipped_objects` | Last skipped object list — **deprecated** (v1.0.0), no replacement yet |
 | `nozzle_diameter`, `nozzle_type` | Normalized nozzle metadata getters — **deprecated** (v1.0.0); use [`active_nozzle`](#active_nozzle)'s `diameter_mm` / `material` instead |
 
@@ -2857,7 +2902,7 @@ surface area and links each area to its documentation section.
 
 | Method | Purpose |
 |--------|---------|
-| [`_notify_update`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) | Execute update callback safely |
+| [`_notify_update`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) | Call the update callback, if one is set |
 | [`_start_watchdog`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) | Session timeout and re-announce loop |
 | [`_on_message`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) | Primary inbound MQTT message handler |
 | [`_get_sftp_files`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) | FTPS file listing helper |
@@ -2913,7 +2958,7 @@ surface area and links each area to its documentation section.
           "id": 0,
           "temp": 65.2,
           "dry_time": 180,
-          "info": "142024"
+          "info": "142023"
         }
       ]
     }
@@ -2942,6 +2987,7 @@ surface area and links each area to its documentation section.
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.4 | 2026-12-25 | Checked against the code of 2026-12-25: added the missing index rows, `plate_num_assumed`, raw schema keys and class and method coverage; corrected field sources, defaults of unknown values, the capability flags and the cache helpers |
 | 1.3 | 2026-09-27 | Full code-vs-doc reconciliation pass. Added `NozzleCharacteristics` and `ExtensionToolState` classes (previously undocumented entirely, including `BambuState.active_nozzle`/`.extension_tool` and `ExtruderState.nozzle`); added `BambuClimate.enhanced_cooling_fan_target_percent`; added `BambuConfig.mqtt_connection_timeout`/`.ftps_connection_timeout` and the 10 detector feature-flag fields; added the 11 missing `PrinterCapabilities.has_*_support` flags with their actual bit/telemetry detection sources; added `NozzleFlowType`, `NozzleMaterialCode`, `ExtensionToolType`, `ExtensionToolMountState`, `AMSDryerRefusal`, `DetectorSensitivity`, `SpeedLevel` to the Enumerations Reference; corrected `ActiveJobInfo.stage_id`/`.plate_num` telemetry sources (no `Stage` enum exists; `stage_id` is `stg_cur` not `mc_print_stage`), `ExtruderInfoState`/`ExtruderStatus` missing `NOT_AVAILABLE(4)`, `BambuConfig.capabilities`'s type/default, several `PrinterCapabilities` detection-mechanism claims, `BambuSpool.name`/`.total_length` telemetry sources, `ProjectInfo.metadata.ams_mapping` (corrected from "absolute tray IDs" to the actual filament-id placeholder; NOT tray IDs), `ProjectInfo.plates`'s source file and its table placement, and `PrinterModel`'s enum values (string, not sequential int). Synced `bpm-class-diagram.mmd`/`.svg` to match (fixed stale `monotonic_start_time`, added the same missing fields/classes, fixed the `FtpListItem`/`IoTFTPSClient` field lists and a wrong `ImplicitTLS` inheritance relationship) |
 | 1.2 | 2026-02-25 | Added missing `ProjectInfo.plates`, expanded enum coverage (all current enums), added utility/parsing function index, and added class/method/property coverage index including `BambuPrinter` |
 | 1.1 | 2026-02-25 | Added BambuConfig, PrinterCapabilities, ProjectInfo, ActiveJobInfo dataclasses; comprehensive MQTT Control references; field-level consistency |

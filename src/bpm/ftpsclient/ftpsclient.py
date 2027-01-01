@@ -234,9 +234,11 @@ class IoTFTPSClient:
         self.ftps_session.rename(source, dest)
 
     def mkdir(self, path: str) -> str:
+        """create a folder inside the FTPS server and return its path"""
         return self.ftps_session.mkd(path)
 
     def fexists(self, path: str) -> bool:
+        """True if path is a file with a size above 0; False for a folder, an empty file or any error"""
         size = 0
         try:
             size = self.ftps_session.size(path)

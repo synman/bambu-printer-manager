@@ -9,8 +9,7 @@ from dataclasses import dataclass
 class BambuSpool:
     """
     This value object is used by `BambuPrinter` to enumerate "spools" connected to the printer.
-    It is used primarily within `BambuPrinter`'s `_spools` attribute and is returned as part of a
-    Tuple when there are spools active on machine.
+    It is held in the `BambuState.spools` list (`printer.printer_state.spools`).
     """
 
     id: int
@@ -54,7 +53,8 @@ class BambuSpool:
     """The drying time for the filament spool."""
 
     remaining_percent: int = 0
-    """The estimated remaining filament percentage."""
+    """The estimated remaining filament percentage; -1 when unknown (always for an
+    external spool and for an AMS Lite slot)."""
 
     state: int = 0
     """The current state of the spool."""
@@ -66,7 +66,7 @@ class BambuSpool:
     """The weight of the filament spool in grams."""
 
     slot_id: int = -1
-    """The slot # within the ams or the external tray id for this spool (0 to 23 or 254 to 255)."""
+    """The slot # within the ams (0 to 3) or the external tray id (254 or 255)."""
 
     ams_id: int = -1
     """The AMS id associated with this spool. -1 represents no AMS associated with it."""

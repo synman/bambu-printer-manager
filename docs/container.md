@@ -3,7 +3,7 @@ This container is a Material UI / React application for monitoring and administe
 
 The frontend is written in `nodejs` and uses the `React Material UI` library for producing a content rich user experience.  The backend is written in `Python` and uses `Flask` + `Flask-SocketIO`, served by `gunicorn` (`gthread` worker class — plain WSGI servers such as waitress do not support the WebSocket upgrade Socket.IO needs), together with a [custom python library](https://github.com/synman/bambu-printer-manager) developed specifically for interacting with `Bambu Lab` printers.
 
-The camera stream is produced by an embedded, multi-threaded Python MJPEG server built into the backend itself (`api/camera/`) — there is no separate webcam sidecar process. It dispatches per printer model: A1/P1/P1S speak the printer's proprietary TCP+TLS protocol on port 6000, while H2D/X1/P2S are read over RTSPS (port 322) via PyAV. Either way the backend re-encodes frames to MJPEG and serves them on an internal port (`8091`), which NGINX proxies at `/webcam/`. This replaces an earlier architecture built on a `webcamd` sidecar (A1/P1) plus `go2rtc` + `ffmpeg` (P2/H2/X1) — do not configure `webcamd` or `go2rtc` for a current image.
+The camera is served by the [bambu-mse-stream](https://github.com/synman/bambu-mse-stream) relay, a separate process in the same container. It serves A1/P1/P1S (TCP+TLS stills) and H2D/X1/P2S (RTSPS H.264) printers as one fragmented-MP4 stream on the internal port `8091`, which NGINX proxies at `/webcam/`. It replaces the earlier `webcamd`, `go2rtc` and in-process MJPEG setups; do not configure any of them for a current image.
 
 ## Become a Sponsor
 While caffiene and sleepness nights drive the delivery of this project, they unfortunately do not cover the financial expense necessary to further its development.  Please consider becoming a `bambu-printer-manager` sponsor today!
@@ -38,6 +38,8 @@ To use `bambu-printer-manager` you only need to pull the image, configure a coup
   <img src="https://github.com/synman/bambu-printer-manager/assets/1299716/1bdfec3a-4379-4c8f-b93b-3bfdb06de3a6" width="300px" />
   <img src="https://github.com/synman/bambu-printer-manager/assets/1299716/b7f5af63-2340-4e56-9d65-4821b5911782" width="300px" />
 </p>
+
+The app turns the chamber light on when a job starts and off when it finishes. On a printer with a door sensor, opening the door turns it on, and closing it turns it off unless a job is under way. If the printer is off, the app still starts and reconnects by itself when the printer answers.
 
 ## Volumes
 
@@ -86,43 +88,49 @@ docker run -d \
 
 ### Authentication Example
 
-The camera stream is served the same way for every printer model — the embedded camera server always listens on `127.0.0.1:8091` regardless of protocol — so a single custom config with HTTP Basic Authentication covers frontend, API, Socket.IO, and video for any printer. Below is a complete example, adapted from the shipped default (`docker/nginx/nginx.conf`).
+The camera is served the same way for every printer model, by the camera relay on `127.0.0.1:8091`, so a single config with HTTP Basic Authentication covers frontend, API, Socket.IO and video for any printer. The image ships one, `docker/nginx/nginx-auth.conf`:
 
 #### nginx-auth.conf (all printer models)
 
 ```nginx
+# BPA reverse proxy with basic auth, for a container reachable beyond a trusted LAN.
+#
+# The same as nginx.conf plus `auth_basic` on the server, so every location (/, /api/,
+# /socket.io/, /webcam/) asks for a password; only /manifest.json stays open so a phone can
+# install the app before it signs in. One conf serves every printer model and every
+# container: mount a folder holding this file and an .htpasswd at /nginx and point
+# BAMBU_CUSTOM_NGINX_CONF at /nginx/nginx-auth.conf (see docs/operators-guide.md).
+#
+# Keep this file and nginx.conf in step: a location added to one belongs in the other.
+
 worker_processes 2;
+
+# No log file in the container: errors go to the container's own output, which Docker
+# bounds, and the access log is off. nginx's built-in files have no bound.
+error_log stderr warn;
 
 events {
     worker_connections 256;
 }
 
 http {
-    set_real_ip_from  172.17.0.0/16;
-    set_real_ip_from  10.151.51.1;
-    set_real_ip_from  10.151.51.24;
-    set_real_ip_from  127.0.0.1;
-
-    real_ip_header    X-Forwarded-For;
-    real_ip_recursive on;
-
-    limit_req_zone $binary_remote_addr zone=auth_limit:10m rate=3r/m;
-
-    log_format combined_realip '$remote_addr - $remote_user [$time_local] '
-                               '"$request" $status $body_bytes_sent '
-                               '"$http_referer" "$http_user_agent"';
-
-    access_log /var/log/nginx/access.log combined_realip;
+    access_log off;
 
     server {
         listen 8080;
         port_in_redirect off;
 
-        # Root-level Basic Auth
+        include /etc/nginx/mime.types;
+
         auth_basic "Private System";
         auth_basic_user_file /nginx/.htpasswd;
 
-        include /etc/nginx/mime.types;
+        # --- The web app manifest, open so the app can be installed before signing in ---
+        location = /manifest.json {
+            auth_basic off;
+            root /bambu-printer-app/dist;
+            add_header Cache-Control "no-cache";
+        }
 
         # --- Location block for the Vite frontend ---
         location / {
@@ -130,20 +138,24 @@ http {
             index index.html;
             try_files $uri $uri/ /index.html;
             add_header Cache-Control "no-cache";
-            add_header X-Powered-By "shellware-vite";
+            add_header X-Powered-By "vite";
             add_header X-Forward-To-Url "file:///bambu-printer-app/dist$uri";
-
-            error_page 401 = @limit_failed_auth;
         }
 
         # --- Location block for the API service ---
         location /api/ {
-            # Enable NGINX to intercept 503 errors from the backend
             proxy_intercept_errors on;
             error_page 503 @custom_503_python;
 
-            # Need a big max body size to support http uploads
             client_max_body_size 150M;
+
+            # JSON is gzipped: a day of chart history is ~1.6 MB raw and ~9x smaller
+            # gzipped. Only /api/, never /webcam/, whose stream must not be buffered.
+            gzip on;
+            gzip_types application/json;
+            gzip_min_length 1024;
+            gzip_proxied any;
+            gzip_vary on;
             proxy_pass http://127.0.0.1:5000;
 
             proxy_set_header Host $host;
@@ -152,10 +164,8 @@ http {
             proxy_set_header X-Forwarded-Proto $scheme;
 
             add_header Cache-Control "no-cache";
-            add_header X-Powered-By "shellware-api";
+            add_header X-Powered-By "api";
             add_header X-Forward-To-Url "http://$proxy_host$uri$is_args$args";
-
-            error_page 401 = @limit_failed_auth;
         }
 
         # --- Location block for Socket.IO (WebSocket upgrade) ---
@@ -170,70 +180,50 @@ http {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
             proxy_read_timeout 86400;
-
-            error_page 401 = @limit_failed_auth;
         }
 
-        # --- Location block for the MJPEG stream (embedded camera server on :8091) ---
+        # --- Location block for the camera relay (bambu-mse-stream on :8091) ---
         location /webcam/ {
-            # Enable NGINX to intercept 503 errors from the backend
             proxy_intercept_errors on;
-            error_page 503 @custom_503_webcam;
+            error_page 502 503 @custom_503_webcam;
 
             proxy_pass http://127.0.0.1:8091/;
+            proxy_http_version 1.1;
 
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
             add_header Cache-Control "no-cache";
-            add_header X-Powered-By "shellware-bpa-camera";
+            add_header X-Powered-By "camera";
             add_header X-Forward-To-Url "http://$proxy_host$uri$is_args$args";
 
-            # Disable buffering for a near real-time stream.
+            # The live fMP4 is an unbounded chunked response: never buffer or cache it.
             proxy_buffering off;
-
-            # Increase the timeout to prevent NGINX from closing the
-            # long-lived connection. A high value like 86400 (24 hours) is recommended.
-            proxy_read_timeout 86400;
-
-            # Disable caching.
             proxy_cache off;
 
-            # If your stream has a `Content-Type: multipart/x-mixed-replace` header,
-            # include the following line for compatibility.
-            proxy_set_header Connection "";
-
-            error_page 401 = @limit_failed_auth;
+            # 24h idle timeout for long-lived stream connections.
+            proxy_read_timeout 86400;
         }
 
-        # --- Specific named location for the API 503 error page ---
+        # --- Named location for the API 503 error page ---
         location @custom_503_python {
             root /etc/nginx/errors;
             internal;
-            error_page 401 = @limit_failed_auth;
             try_files /503-no-python.http =503;
         }
 
-        # --- Specific named location for the Webcam 503 error page ---
+        # --- Named location for the Webcam 503 error page ---
         location @custom_503_webcam {
             root /etc/nginx/errors;
             internal;
-            error_page 401 = @limit_failed_auth;
             try_files /503-no-webcam.http =503;
-        }
-
-        # The throttling "jail" for failed attempts
-        location @limit_failed_auth {
-            limit_req zone=auth_limit burst=1 nodelay;
-            limit_req_status 429;
-            return 401;
         }
     }
 }
 ```
 
-This is the shipped default config (`docker/nginx/nginx.conf`) with Basic Auth, `real_ip`/rate-limiting, and access logging layered on. All printer models proxy `/webcam/` to the same upstream, `http://127.0.0.1:8091/` — the embedded camera server, not a per-model daemon — so there is only one config to maintain.
+This is the default config (`docker/nginx/nginx.conf`) plus Basic Auth, with `/manifest.json` left open. All printer models proxy `/webcam/` to the same upstream, `http://127.0.0.1:8091/`, the camera relay, so there is only one config to maintain.
 
 ### Managing Password Files
 
@@ -283,7 +273,7 @@ The mounted directory should contain both your custom NGINX config and the `.htp
 - Consider using strong, randomly generated passwords for production deployments
 
 ## Video Stream
-No configuration is needed. The embedded camera server derives `BAMBU_SERIAL_NUMBER`'s printer model at startup and picks the matching protocol automatically — TCP+TLS on port 6000 for A1/P1/P1S, RTSPS on port 322 for H2D/X1/P2S — then serves MJPEG frames to the frontend either way over `/webcam/`. The `BAMBU_VIDEO_STREAM_TYPE` variable from earlier versions of this container has been removed; it is no longer read.
+No configuration is needed. The camera relay detects the camera family from the printer's ports and picks the protocol, TCP+TLS for A1/P1/P1S, RTSPS for H2D/X1/P2S. It serves `/webcam/stream.mp4` (live fragmented MP4), `/webcam/snapshot.jpg`, `/webcam/stats` and its own viewer page at `/webcam/`. The `BAMBU_VIDEO_STREAM_TYPE` variable from earlier versions is no longer read.
 
 ## External Chamber Heating
 This is an `advanced` feature of the container that allows you to use a [heater](https://www.amazon.com/Safety-Energy-saving-Portable-Desktop-Electric/dp/B07573FKSG?th=1) to control the atmosphere within your printer's enclosure. This is very helpful if you have an A1 in an enclosure and want to print exotic filaments such as ABS, ASA, Polycarbonite, and Nylon.
@@ -325,6 +315,8 @@ ENV CHAMBER_CURRENT_STATE_TOPIC="HEATER_CURRENT_STATE_TOPIC"
 ENV CHAMBER_STATE_ON_VALUE="on"
 ENV CHAMBER_STATE_OFF_VALUE="off"
 ```
+In legacy mode the temperature topic is read in °F.
+
 <p float="center">
   <img src="https://github.com/synman/bambu-printer-manager/assets/1299716/56f011c4-2fa5-44de-8f2d-6f1a3abb89a9" />
 </p>
@@ -349,10 +341,13 @@ The four broker variables are the same ones External Chamber Heating uses. Set t
 
 For library users: with `BambuConfig(external_exhaust_fan=True)`, the state parser leaves `climate.exhaust_fan_speed_percent` and `climate.zone_exhaust_percent` as they were. `BambuPrinter.set_exhaust_fan_speed(value)` sets both, and `set_exhaust_fan_speed_target_percent` only stores the value and publishes nothing.
 
+## Logging
+The app writes `api/output.log`, rotated at `BPA_LOG_MAX_BYTES` (10 MB), keeping `BPA_LOG_KEEP` (5) gzipped old files for up to `BPA_LOG_MAX_DAYS` (14) days. `BPA_LOG_LEVEL` (`DEBUG`, `INFO` or `WARNING`, default `INFO`) sets the level, and `BPA_LOG_SWITCH` names a switch file that changes it while the app runs.
+
 ## Troubleshooting
 If you are geting a `port is already in use` type error, it is likely because you are trying to run the container using the host's
 network.  It is recommended that you run the `bambu-printer-manager` container on a bridged network.  Behind the "public" port exposed by
-NGINX (`8080`), it also requires exclusive access to ports `5000` (the Flask/gunicorn backend) and `8091` (the embedded camera server).
+NGINX (`8080`), it also requires exclusive access to ports `5000` (the Flask/gunicorn backend) and `8091` (the camera relay).
 Some hosts, such as Synology DSM, use port `5000` themselves and this will cause problems.
 
 Verify your printer's information.  You must know its routable IP Address, access code, and serial #. You can find each of these on
@@ -367,17 +362,16 @@ So long as the backend api (api/api.py) is running, there a number of useful htt
 * `http://{container_host_ip}:{container_host_port}/api/ping` - Liveness probe (`{"status": "alive"}` whenever the backend process is up, regardless of printer connection). This is what the container's own `HEALTHCHECK` polls.
 
 * `http://{container_host_ip}:{container_host_port}/api/health_check` - This service route dumps the entire [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) attribute
-structure as a `json` document and adds a general success / failure node at the bottom. Unlike `/api/ping`, this one reports failure when the printer has no live data.
+structure as a `json` document and adds a general success / failure node at the bottom. Unlike `/api/ping`, this one reports failure when the printer has sent no recent data and no spools are known.
 
-* `http://{container_host_ip}:{container_host_port}/api/toggle_verbosity` - This service route toggles the underlying log level between `INFO` and `DEBUG` (the root logger starts at `WARNING`, so the very first call moves it to `DEBUG`; every call after that alternates `DEBUG`/`INFO`).
+* `http://{container_host_ip}:{container_host_port}/api/toggle_verbosity` - This service route raises the app's log level to `DEBUG` for 30 minutes; a second call without `verbose=true` puts it back. `?verbose=true` also logs the printer library's debug lines and every printer message.
 
 * `http://{container_host_ip}:{container_host_port}/api/trigger_printer_refresh` - This service route requests the printer send full status and version
 reports (when already connected), or starts a background reconnect otherwise.
 
-* `http://{container_host_ip}:{container_host_port}/api/dump_log` - This service route serves the entire contents of the application log.
+* `http://{container_host_ip}:{container_host_port}/api/dump_log` - This service route serves the current application log file (rotated old files are not included).
 
-* `http://{container_host_ip}:{container_host_port}/api/truncate_log` - This service route truncates the current application log to zero bytes (it does not delete the file).  A restart may be
-required for logging to resume.
+* `http://{container_host_ip}:{container_host_port}/api/truncate_log` - This service route truncates the current application log to zero bytes (it does not delete the file).
 
 * `http://{container_host_ip}:{container_host_port}/api/toggle_session` - This service route pauses or resumes the [`BambuPrinter`](reference/bpm/bambuprinter.md#bpm.bambuprinter.BambuPrinter) session.  This may be
 helpful on machines such as the `A1` where only one client can be connected at a time.
@@ -403,6 +397,7 @@ If you encounter an issue you need help with, feel free to open a ticket at [Git
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.3 | 2026-12-25 | Checked against the code of 2026-12-25: the camera is the bambu-mse-stream relay; the Basic Auth example is the image's own `nginx-auth.conf`; added logging, chamber light and reconnect behaviour; corrected the service routes |
 | 1.2 | 2026-09-27 | Verification pass against current source: replaced the retired `webcamd`/`go2rtc`/`BAMBU_VIDEO_STREAM_TYPE` architecture with the embedded per-model camera server (port 8091); corrected the backend server (gunicorn/gthread, not Waitress); consolidated the two MJPEG/RTSPS custom-auth NGINX examples into one, added the `/socket.io/` location and corrected the webcam `proxy_pass` target; fixed `toggle_verbosity` and `truncate_log` behaviour and the Troubleshooting port list; added `/api/ping` and the `BAMBU_SERIAL_NUMBER` validation note |
 | 1.1 | 2026-02-25 | Documentation updates for REST API reference and authentication configuration |
 | 1.0 | 2026-02-23 | Initial container deployment documentation |

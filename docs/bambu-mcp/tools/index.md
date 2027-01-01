@@ -2,9 +2,9 @@
 
 # MCP Tools
 
-bambu-mcp registers 120 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
+bambu-mcp registers 121 tools. Each carries MCP annotations: a title and a read-only flag, plus destructive, idempotent and open-world hints.
 
-51 of the 58 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`, `apply_slice_settings`, `build_flow_rate_tiles`, `build_flow_speed_tiles`, `ramp_flow_tower`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
+52 of the 59 write tools refuse to act unless called with `user_permission=True`. Without it they change nothing and return a refusal naming the consequence. The rest need no permission because they change only the local server, not the printer: `set_user_pref`, `start_stream`, `stop_stream`, `apply_slice_settings`, `build_flow_rate_tiles`, `build_flow_speed_tiles`, `ramp_flow_tower`. Tools that disturb a print also refuse while the printer is printing, whatever `user_permission` says.
 
 Parameters, return shapes and notes below come from the tool docstrings the server sends to MCP clients.
 
@@ -28,6 +28,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [Snapshots & Monitoring Data](snapshots.md) | 4 | 0 |
 | [Charts](charts.md) | 3 | 0 |
 | [Calibration Photos](calibration-photos.md) | 5 | 1 |
+| [Plate Check](plate-check.md) | 1 | 1 |
 | [Print Tuning](print-tuning.md) | 9 | 4 |
 | [Skills](skills.md) | 1 | 0 |
 
@@ -42,6 +43,7 @@ Parameters, return shapes and notes below come from the tool docstrings the serv
 | [`build_flow_speed_tiles`](print-tuning.md#build_flow_speed_tiles) | Build Flow Speed Tiles | Print Tuning | write |
 | [`calibrate_ams_remaining`](filament.md#calibrate_ams_remaining) | Rescan AMS Spool RFID | Filament & AMS | write |
 | [`capture_photo`](calibration-photos.md#capture_photo) | Capture Low Noise Photo | Calibration Photos | write |
+| [`check_plate`](plate-check.md#check_plate) | Check The Plate Is Clear | Plate Check | write |
 | [`clear_print_error`](print-control.md#clear_print_error) | Clear Print Error | Print Control | write |
 | [`compare_flow_tile_photos`](calibration-photos.md#compare_flow_tile_photos) | Compare Flow Tile Photos | Calibration Photos | read-only |
 | [`compare_gcode_stops`](print-tuning.md#compare_gcode_stops) | Compare G-code Stops By Area | Print Tuning | read-only |

@@ -17,20 +17,23 @@ While caffiene and sleepness nights drive the delivery of this project, they unf
     bpm/
         bambucommands.py                # collection of constants mainly representing Bambu Lab `mqtt` request commands
         bambuconfig.py                  # contains the `BambuConfig` class used for storing configuration data
+        bambudiscovery.py               # contains the `BambuDiscovery` and `DiscoveredPrinter` classes for SSDP network discovery
         bambuprinter.py                 # the main `bambu-printer-manager` class `BambuPrinter` lives here
         bambuproject.py                 # provides `ActiveJobInfo` and `ProjectInfo` for tracking print job details
         bambuspool.py                   # contains the `BambuSpool` class used for storing spool data
         bambustate.py                   # contains the `BambuState` and `AMSUnitState` classes
         bambutools.py                   # contains a collection of methods used as tools (mostly internal)
+        filetunnel.py                   # read-only client for the file tunnel on port 6000 of the H2, P2, X2 and H3 series
 
         ftpsclient/
-            _client.py              # internal class used for performing `FTPS` operations
+            ftpsclient.py           # internal class used for performing `FTPS` operations
 
 ### Dependencies
 ```
 Python 3.11+
 
-* mkdocstrings, webcolors, and paho-mqtt install automatically as predefined dependencies
+* webcolors, paho-mqtt, and mkdocstrings-python install automatically as predefined dependencies
+* typing-extensions is an additional dependency on Python < 3.13
 ```
 
 ### Installation
@@ -90,7 +93,7 @@ logging.getLogger("bpm").setLevel(logging.WARNING)  # quiet again
 
 No line holds the printer's serial number or its access code. A line about a command the library builds shows that command. `send_anything` shows only the size of what it sent.
 
-`BambuConfig.verbose` is the one exception: when a program sets it, every message from the printer is written whole at `DEBUG`. Such a message can hold serial numbers, so leave it off outside a debugging session.
+There are two exceptions. A printer message of a kind the library does not know is written whole at `WARNING`. And `BambuConfig.verbose`: when a program sets it, every message from the printer is written whole at `DEBUG`. Such a message can hold serial numbers, so leave it off outside a debugging session.
 
 ## Need Help?
 Open an issue [here](https://github.com/synman/bambu-printer-manager/issues).

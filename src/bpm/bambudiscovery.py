@@ -40,7 +40,7 @@ class DiscoveredPrinter:
     dev_model: str = ""
     """The printer model (e.g., O1D)."""
     decoded_model: PrinterModel = PrinterModel.UNKNOWN
-    """The decoded printer model enum (e.g., PrinterModel.O1D)."""
+    """The printer model decoded from the serial in `usn` (e.g., PrinterModel.H2D)."""
     dev_name: str = ""
     """The printer name (e.g., 3DP-094-913)."""
     dev_connect: str = ""
@@ -101,7 +101,13 @@ class DiscoveredPrinter:
 
 
 class BambuDiscovery:
-    """Manages the SSDP discovery thread for Bambu Lab printers."""
+    """
+    Manages the SSDP discovery thread for Bambu Lab printers.
+
+    Listens on UDP port 2021.  `on_printer_discovered(printer)` is called once per new
+    printer, `on_discovery_ended(printers)` when discovery stops, after
+    `discovery_timeout` seconds (default 15) or on `stop()`.
+    """
 
     def __init__(
         self,

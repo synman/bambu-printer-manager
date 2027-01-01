@@ -21,11 +21,13 @@ class PrinterCapabilities:
     """Hardware capabilities discovered during the initial handshake or telemetry analysis."""
 
     has_ams: bool = False
-    """Indicates an active AMS unit is detected on the hardware bus via the `ams` block."""
+    """True once any report has carried an `ams` block; it does not prove a unit is
+    attached (see `BambuState.ams_connected_count`)."""
     has_lidar: bool = False
-    """Confirmed presence of the Micro LiDAR sensor based on `xcam` telemetry existence."""
+    """The value of `xcam.first_layer_inspector` from the last report that carried an
+    `xcam` block."""
     has_camera: bool = False
-    """Verified availability of the onboard AI camera module."""
+    """Set to True on the first parsed report for every printer; nothing is checked."""
     has_dual_extruder: bool = False
     """Identifies the H2D dual-path architecture where independent hotend monitoring is required."""
     has_air_filtration: bool = False
@@ -39,9 +41,9 @@ class PrinterCapabilities:
     has_sound_enable_support: bool = False
     """Indicates whether prompt sound control is supported by firmware telemetry flags."""
     has_auto_recovery_support: bool = False
-    """Indicates whether auto-recovery control is supported by explicit support telemetry keys."""
+    """True once a report has carried `home_flag`."""
     has_auto_switch_filament_support: bool = False
-    """Indicates whether AMS auto-switch control is supported by explicit support telemetry keys."""
+    """True once an AMS block has been reported."""
     has_filament_tangle_detect_support: bool = False
     """Indicates whether filament tangle detection control is supported by firmware telemetry flags."""
     has_nozzle_blob_detect_support: bool = False
@@ -51,13 +53,17 @@ class PrinterCapabilities:
     has_buildplate_marker_detector_support: bool = False
     """Indicates whether buildplate marker detector control is supported by xcam telemetry."""
     has_spaghetti_detector_support: bool = False
-    """Indicates whether spaghetti detector control is supported by xcam telemetry."""
+    """Indicates whether spaghetti detector control is supported: bit 42 of the `fun`
+    telemetry word."""
     has_purgechutepileup_detector_support: bool = False
-    """Indicates whether purge-chute pileup detector control is supported by xcam telemetry."""
+    """Indicates whether purge-chute pileup detector control is supported: bit 43 of the
+    `fun` telemetry word."""
     has_nozzleclumping_detector_support: bool = False
-    """Indicates whether nozzle-clumping detector control is supported by xcam telemetry."""
+    """Indicates whether nozzle-clumping detector control is supported: bit 44 of the
+    `fun` telemetry word."""
     has_airprinting_detector_support: bool = False
-    """Indicates whether air-printing detector control is supported by xcam telemetry."""
+    """Indicates whether air-printing detector control is supported: bit 45 of the `fun`
+    telemetry word."""
 
 
 @dataclass
@@ -80,7 +86,8 @@ class BambuConfig:
     mqtt_port: int = 8883
     """Network port for the SSL-encrypted MQTT broker (Default: 8883)."""
     mqtt_client_id: str = "studio_client_id:0c1f"
-    """Unique identifier used during the MQTT handshake protocol."""
+    """Stored as the MQTT client's user data.  It is not sent to the broker as the client
+    id."""
     mqtt_username: str = "bblp"
     """Authentication username for the local MQTT broker (Default: 'bblp')."""
     mqtt_connection_timeout: int = 10
@@ -90,7 +97,9 @@ class BambuConfig:
     watchdog_timeout: int = 30
     """Duration in seconds before a connection is flagged as stale."""
     external_chamber: bool = False
-    """If True, ignores internal CTC telemetry to allow manual sensor injection."""
+    """If True, ignores the `chamber_temper` field so a chamber temperature can be
+    injected.  A printer that reports a chamber controller (`device.ctc`) still overwrites
+    it."""
     external_exhaust_fan: bool = False
     """If True, ignores the printer's exhaust fan telemetry and commands so an external exhaust fan can be injected."""
     capabilities: PrinterCapabilities = field(default_factory=PrinterCapabilities)

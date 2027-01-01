@@ -6,6 +6,8 @@ This REST API provides complete control over Bambu Lab printers via HTTP request
 
 **Base URL**: `http://localhost:5000/api`
 
+In the container, reach the API through nginx on port 8080 (`http://<host>:8080/api`); port 5000 listens on loopback only. Uploads are limited to 150M. With `BAMBU_CUSTOM_NGINX_CONF=/nginx/nginx-auth.conf` every request needs basic auth.
+
 **Response Format**: All endpoints return JSON unless noted otherwise.
 
 **Standard Success Response**: `{"status": "success"}`
@@ -86,12 +88,9 @@ Returns the complete serialised `BambuPrinter` object via `BambuPrinter.toJson()
 
 **Condition**: `printer.recent_update` must be truthy (i.e. a healthy MQTT data stream has been established). `/api/health_check` below is more permissive: it also succeeds when `printer.printer_state.spools` is non-empty, even without `recent_update`.
 
-**Success Response** (`200 OK`): Full JSON document produced by `BambuPrinter.toJson()`, which recursively serialises all public attributes — `_config`, `_service_state`, `_printer_state`, `_active_job_info`, `_sdcard_contents`, `_sdcard_3mf_files`, etc.
+**Success Response** (`200 OK`): Full JSON document produced by `BambuPrinter.toJson()`, which recursively serialises all of the object's attributes — `_config`, `_service_state`, `_printer_state`, `_active_job_info`, `_sdcard_contents`, `_sdcard_3mf_files`, etc. The answer holds the printer's access code, so redact it before you share it.
 
-**Error Response** (`304 Not Modified`):
-```json
-{"status": "error", "reason": "no data to send"}
-```
+**Error Response** (`304 Not Modified`): no body.
 
 ---
 
@@ -311,7 +310,7 @@ Start a 3MF print job.
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `filename` | string | yes | `""` | Full path to the `.3mf` file on the printer SD card (e.g. `/test.3mf`). |
-| `platenum` | int | no | `0` | Plate index within the `.3mf` to print (0-based). |
+| `platenum` | int | yes | `0` | Plate number within the `.3mf` to print (1-based; the default `0` names no plate). |
 | `plate` | string | **yes** | — | Plate/surface type. Must be a valid `PlateType` enum name: `AUTO`, `COOL_PLATE`, `ENG_PLATE`, `HOT_PLATE`, `TEXTURED_PLATE`, `NONE`. Omitting or supplying an invalid value causes a `500` error. |
 | `use_ams` | bool | no | `false` | Pass `true` to enable AMS filament feeding. Exact string `"true"` required. |
 | `ams_mapping` | string | no | `null` | JSON-encoded array of absolute tray IDs, one per filament slot. Values: `0–103` (4-slot AMS, `ams_id * 4 + slot_id`), `128–135` (single-slot AMS HT), `-1` (unmapped). Example: `"[0,4,-1]"`. `254`/`255` may stand in the list for an external spool beside AMS trays, as in `"[128,-1,-1,255]"`; on a dual-nozzle printer the holder must be the one of its filament's own nozzle. For an external-spool print pass `use_ams=false` and leave this empty: the library derives the holder of each filament from the plate. |
@@ -474,32 +473,35 @@ The endpoint sleeps 2 seconds after issuing the command to allow the printer to 
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `tray_id` | int | yes | `0` | Global tray ID. `0`–`15` for 4-slot AMS units; `254` or `255` for external spools. |
-| `tray_info_idx` | string | yes | `""` | Bambu filament preset index (e.g. `GFL99`). |
+| `tray_id` | int | yes | `0` | Global tray ID. `0`–`15` for 4-slot AMS units; the unit's `ams_id`, `128` and up, for an AMS HT; `254` or `255` for external spools. |
+| `tray_info_idx` | string | yes | `""` | Bambu filament preset index (e.g. `GFL99`). `no_filament` clears the tray. |
 | `tray_id_name` | string | no | `""` | Display name for the spool. Omit to leave unchanged. |
 | `tray_type` | string | no | `""` | Filament material type string (e.g. `PLA`, `PETG-CF`). |
-| `tray_color` | string | no | `""` | Spool colour as a hex string (e.g. `#FF5733`). |
+| `tray_color` | string | no | `""` | Spool colour: a CSS colour name, or `RRGGBBAA` hex (e.g. `FF5733FF`). A hex string is sent exactly as given. |
 | `nozzle_temp_min` | int | no | `-1` | Minimum recommended nozzle temperature in °C. Pass `-1` to leave unchanged. |
 | `nozzle_temp_max` | int | no | `-1` | Maximum recommended nozzle temperature in °C. Pass `-1` to leave unchanged. |
 
 **Example**:
 ```
-/api/set_spool_details?tray_id=0&tray_info_idx=GFL99&tray_id_name=My%20PLA&tray_type=PLA&tray_color=%23FF5733&nozzle_temp_min=200&nozzle_temp_max=230
+/api/set_spool_details?tray_id=0&tray_info_idx=GFL99&tray_id_name=My%20PLA&tray_type=PLA&tray_color=FF5733FF&nozzle_temp_min=200&nozzle_temp_max=230
 ```
 
 **Response** (after 2-second delay): `{"status": "success"}`
 
 ---
 
-### GET /api/set_spool_k_factor
+### GET /api/select_extrusion_calibration
 
+Pick which saved pressure advance (K) profile a tray uses.
 
-**Swagger UI**: [`GET /api/set_spool_k_factor`](http://localhost:5000/api/docs#/default/set_spool_k_factor)
-Stub endpoint — no operation is currently performed.
+**Library method**: `BambuPrinter.select_extrusion_calibration_profile(tray_id, cali_idx)`
 
-The implementation body is commented out in source. The endpoint accepts `tray_id` but ignores it and immediately returns success. The underlying library method, `BambuPrinter.set_spool_k_factor()`, is itself deprecated (broken in recent Bambu firmware) and is not called by this route — see [Library-Only Methods](#library-only-methods-no-http-route).
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `tray_id` | int | yes | `0` | Global tray ID (`ams_id * 4 + slot_id`), the unit's `ams_id`, `128` and up, for an AMS HT, or `254`/`255` for an external spool. |
+| `cali_idx` | int | no | `-1` | Saved profile index. `-1` is the printer's default. |
 
-**Response**: `{"status": "success"}`
+**Response**: `{"status": "success", "tray_id": 0, "cali_idx": -1}`
 
 ---
 
@@ -572,7 +574,7 @@ All file operations use FTPS to communicate with the printer SD card.
 
 
 **Swagger UI**: [`GET /api/get_sdcard_contents`](http://localhost:5000/api/docs#/default/get_sdcard_contents)
-Return the cached SD card file tree (populated by the last `get_sdcard_contents()` call).
+List the SD card over FTPS and return the file tree.
 
 **Library method**: `BambuPrinter.get_sdcard_contents()` — performs a live FTPS listing and updates the internal cache. It returns `None` when the listing failed (a timeout, a dropped connection, or a folder that could not be listed) and clears the cache; an empty card is a tree whose `children` is empty. The route answers `502` `{"status": "error", "reason": "SD card listing failed"}` for a failed listing.
 
@@ -602,7 +604,7 @@ Return the cached SD card file tree (populated by the last `get_sdcard_contents(
 }
 ```
 
-Folder nodes have a `children` array; file nodes have a `size` field (bytes). Folders sort before files at every level.
+Folder nodes have a `children` array; file nodes have a `size` field (bytes). Every node below the root has a `timestamp` (epoch seconds). Folders sort before files at every level.
 
 ---
 
@@ -614,7 +616,7 @@ Refresh the SD card file listing from the printer via FTPS and return success.
 
 **Library method**: `BambuPrinter.get_sdcard_contents()` — also rebuilds the 3MF-only cache.
 
-**Response**: `{"status": "success"}`
+**Response**: `{"status": "success"}`. A failed listing answers `502` `{"status": "error", "reason": "SD card listing failed"}`.
 
 ---
 
@@ -626,7 +628,7 @@ Return the SD card tree filtered to `.3mf` files only (all other file types stri
 
 **Library method**: `BambuPrinter.get_sdcard_3mf_files()` — also triggers a full `get_sdcard_contents()` refresh internally.
 
-**Response**: Same tree structure as `get_sdcard_contents` but with non-`.3mf` files removed.
+**Response**: Same tree structure as `get_sdcard_contents` but with non-`.3mf` files removed. A failed listing answers `502` `{"status": "error", "reason": "SD card listing failed"}`.
 
 ---
 
@@ -638,7 +640,7 @@ Refresh the SD card listing (both full and 3MF-only caches) via FTPS and return 
 
 **Library method**: `BambuPrinter.get_sdcard_3mf_files()` which internally calls `get_sdcard_contents()`.
 
-**Response**: `{"status": "success"}`
+**Response**: `{"status": "success"}`. A failed listing answers `502` `{"status": "error", "reason": "SD card listing failed"}`.
 
 ---
 
@@ -660,7 +662,7 @@ After deletion, both the full file cache and the 3MF cache are updated in-memory
 
 **Example**: `/api/delete_sdcard_file?file=/old_print.3mf`
 
-**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`).
+**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`). The body is `null` (still `200`) when no tree is available.
 
 ---
 
@@ -680,7 +682,7 @@ Create a new directory on the SD card via FTPS.
 
 **Example**: `/api/make_sdcard_directory?dir=/Projects/new_folder/`
 
-**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`).
+**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`). The body is `null` (still `200`) when no tree is available.
 
 ---
 
@@ -701,7 +703,7 @@ Rename or move a file/folder on the SD card via FTPS.
 
 **Example**: `/api/rename_sdcard_file?src=/old.3mf&dest=/archive/old.3mf`
 
-**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`).
+**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`). The body is `null` (still `200`) when no tree is available.
 
 ---
 
@@ -753,7 +755,7 @@ Accepts both `GET` and `POST` methods.
 
 **Example**: `/api/upload_file_to_printer?src=model-3f2a9c1b.3mf&dest=/prints/model.3mf`
 
-**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`).
+**Response**: Updated SD card file tree (same structure as `get_sdcard_contents`). The body is `null` (still `200`) when no tree is available.
 
 **Error Response** (`400 Bad Request`): `{"status": "error", "reason": "invalid src path"}` when `src` would resolve outside the staging directory (e.g. a `../` traversal).
 
@@ -798,7 +800,7 @@ Returns a `dataclasses.asdict(ProjectInfo)` result.
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `file` | string | yes | `""` | Full SD card path to the `.3mf` file. |
-| `plate` | int | no | `0` | Plate number to retrieve metadata for (1-based). `0` (the route's own default when omitted, distinct from the library's own default of `1`) is not a valid plate number in any `.3mf`. When a cached `<file>-N.json` metadata file already exists for the file, `get_project_info` first substitutes whichever cached plate sorts first lexicographically (not necessarily the lowest or first-in-file plate number) as the requested plate number; if that cache entry is still valid (matching timestamp/size, or matching md5) it is served straight from cache without opening the `.3mf`, otherwise the `.3mf` is re-parsed and the first plate number found in the file is used. |
+| `plate` | int | no | `0` | Plate number to retrieve metadata for (1-based). `0` (the route's own default when omitted, distinct from the library's own default of `1`) is not a valid plate number in any `.3mf`. When a cached `<file>-N.json` metadata file already exists for the file, `get_project_info` first substitutes whichever cached plate sorts first lexicographically (not necessarily the lowest or first-in-file plate number) as the requested plate number; if that cache entry is still valid (current record version and matching timestamp/size) it is served straight from cache without opening the `.3mf`, otherwise the `.3mf` is re-parsed for that plate number. When the file has no such plate (and no cache record exists, as for `0` on a first read), its lowest plate is used. |
 
 **Example**: `/api/get_3mf_props_for_file?file=/test.3mf&plate=1`
 
@@ -812,6 +814,7 @@ Returns a `dataclasses.asdict(ProjectInfo)` result.
   "md5": "A1B2C3D4...",
   "plate_num": 1,
   "plates": [1, 2],
+  "partial": false,
   "metadata": {
     "thumbnail": "data:image/png;base64,...",
     "topimg": "data:image/png;base64,...",
@@ -854,10 +857,12 @@ Returns a `dataclasses.asdict(ProjectInfo)` result.
 
 The `metadata.map.bbox_objects[n].id` integer is the `identify_id` required by `skip_objects`.
 
-**Error Response** (`404 Not Found`):
+**Error Response** (`404 Not Found`), when the file was read but no plate could be parsed:
 ```json
 {"status": "error", "message": "No file found", "file": "/test.3mf"}
 ```
+
+A path that is not on the SD card answers `500`.
 
 ---
 
@@ -867,7 +872,7 @@ The `metadata.map.bbox_objects[n].id` integer is the `identify_id` required by `
 **Swagger UI**: [`GET /api/get_current_3mf_props`](http://localhost:5000/api/docs#/default/get_current_3mf_props)
 Return metadata for the currently active print job.
 
-Checks `printer.active_job_info.project_info` and returns it if `project_info.id` is non-empty. On an H2 series or P2S, a job whose `.3mf` sits in the internal eMMC cache (Studio's "Print Plate") returns a partial project: `partial` is `true`, `id` is `mem:/16`, and `metadata` has only `thumbnail`, `filament` and `filament_extruders` (no `map`, `topimg` or `slicer_settings`). See [`ProjectInfo.partial`](data-dictionary.md#partial).
+Checks `printer.active_job_info.project_info` and returns it if `project_info.id` is non-empty. On an H2 series, P2S, X2D or H3C, a job whose `.3mf` sits in the internal eMMC cache (Studio's "Print Plate") returns a partial project: `partial` is `true`, `id` is `mem:/16`, and `metadata` has only `thumbnail`, `filament` and `filament_extruders` (no `map`, `topimg` or `slicer_settings`). See [`ProjectInfo.partial`](data-dictionary.md#partial).
 
 **Success Response** (`200 OK`): `dataclasses.asdict(ProjectInfo)` with `"status": "success"` merged in. Same schema as `get_3mf_props_for_file`.
 
@@ -882,7 +887,7 @@ Checks `printer.active_job_info.project_info` and returns it if `project_info.id
 
 
 **Swagger UI**: [`GET /api/retry_project_info`](http://localhost:5000/api/docs#/default/retry_project_info)
-Reset the project-info fetch flag so bpm's fallback re-runs on the next MQTT update. Useful when `/api/get_current_3mf_props` keeps returning `404` for a job that was already running when the API server started (bpm's normal fetch-on-job-start path was missed).
+Reset the project-info fetch flag and drop the current project. For a running job, bpm looks it up again only when `gcode_state` next changes to `PREPARE` or `RUNNING` (for example on resume after a pause); for an ended job it is restored from the job record on the next update. Useful when `/api/get_current_3mf_props` keeps returning `404` for a job that was already running when the API server started (bpm's normal fetch-on-job-start path was missed).
 
 **Implementation**: directly clears `printer._active_job_info.project_info_fetch_attempted` and `printer._active_job_info.project_info` — not a `BambuPrinter` public method.
 
@@ -892,13 +897,13 @@ Reset the project-info fetch flag so bpm's fallback re-runs on the next MQTT upd
 
 ## Tool Control (Dual Extruder)
 
-These endpoints are only meaningful on H2D / H2D Pro printers with dual extruders.
+These endpoints are only meaningful on printers with two nozzles (H2D, H2D Pro, H2C, X2D, H3C).
 
 ### GET /api/toggle_active_tool
 
 
 **Swagger UI**: [`GET /api/toggle_active_tool`](http://localhost:5000/api/docs#/default/toggle_active_tool)
-Switch between right (`0`) and left (`1`) extruders on H2D / H2D Pro printers.
+Switch between right (`0`) and left (`1`) extruders on printers with two nozzles (H2D, H2D Pro, H2C, X2D, H3C).
 
 **Library method**: `BambuPrinter.set_active_tool(tool)`
 
@@ -923,7 +928,7 @@ The endpoint sleeps 1 second after issuing the command before responding.
 
 `nozzle_diameter` is parsed via `NozzleDiameter(float(...))`, `nozzle_type` via `NozzleType[...]`, and `nozzle_flow` via `NozzleFlowType[...]`. Supplying an invalid value for any of the three raises a `ValueError` / `KeyError` which is caught by the `500` error handler — including omitting `nozzle_flow` entirely, since the route does not default it (`NozzleFlowType[""]` raises `KeyError`).
 
-For a single-extruder printer (`not capabilities.has_dual_extruder`) the library sends `SET_ACCESSORIES` and `nozzle_flow`/`extruder_id` are accepted but unused. For a dual-extruder printer (H2D / H2D Pro) it sends `SET_NOZZLE` instead, which encodes `nozzle_flow` + `nozzle_type` + `nozzle_diameter` into a single identifier string (e.g. `HH01`) and targets `extruder_id` (or the currently active tool when `extruder_id` is `-1`).
+For a single-extruder printer (`not capabilities.has_dual_extruder`) the library sends `SET_ACCESSORIES` and `nozzle_flow`/`extruder_id` are accepted but unused. For a dual-extruder printer (H2D, H2D Pro, H2C, X2D, H3C) it sends `SET_NOZZLE` instead, which encodes `nozzle_flow` + `nozzle_type` into an identifier string (e.g. `HH01`), sends `nozzle_diameter` beside it, and targets `extruder_id` (or the currently active tool when `extruder_id` is `-1`).
 
 **Parameters**:
 
@@ -948,7 +953,7 @@ Request the printer to push current nozzle info in its next `push_status` messag
 
 **Library method**: `BambuPrinter.refresh_nozzles()`
 
-Relevant only on models with `support_refresh_nozzle` capability (H2D, H2D Pro).
+Meant for printers with two nozzles, whose nozzles are swapped by hand. bpm sends the command to any model.
 
 **Response**: `{"status": "success"}`
 
@@ -993,9 +998,7 @@ Enable or disable the spaghetti / failed-print detector. Detects loose filament 
 
 **Example**: `/api/set_spaghetti_detector?enabled=true&sensitivity=high`
 
-**Currently broken**: the route passes `sensitivity` straight through as the raw query string (`request.args.get("sensitivity", "medium")`), but `BambuPrinter.set_spaghetti_detector` reads `sensitivity.value` — a `str` has no `.value`. Every call raises `AttributeError: 'str' object has no attribute 'value'`, which the `500` error handler reports instead of the success response below.
-
-**Response**: `{"status": "success"}` (never actually returned — see above)
+**Response**: `{"status": "success"}`, or HTTP 400 `{"status": "error", "message": "sensitivity must be low, medium or high"}` for any other `sensitivity`.
 
 ---
 
@@ -1016,9 +1019,7 @@ Enable or disable the purge-chute pile-up detector.
 
 **Example**: `/api/set_purgechutepileup_detector?enabled=true&sensitivity=medium`
 
-**Currently broken**: same defect as `/api/set_spaghetti_detector` above — the route passes `sensitivity` as a raw string, but `BambuPrinter.set_purgechutepileup_detector` calls `sensitivity.value` on it, raising `AttributeError: 'str' object has no attribute 'value'` on every call.
-
-**Response**: `{"status": "success"}` (never actually returned — see above)
+**Response**: `{"status": "success"}`, or HTTP 400 `{"status": "error", "message": "sensitivity must be low, medium or high"}` for any other `sensitivity`.
 
 ---
 
@@ -1039,9 +1040,7 @@ Enable or disable the nozzle-clumping detector (X-Cam AI vision). Detects filame
 
 **Example**: `/api/set_nozzleclumping_detector?enabled=true&sensitivity=low`
 
-**Currently broken**: same defect as `/api/set_spaghetti_detector` above — the route passes `sensitivity` as a raw string, but `BambuPrinter.set_nozzleclumping_detector` calls `sensitivity.value` on it, raising `AttributeError: 'str' object has no attribute 'value'` on every call.
-
-**Response**: `{"status": "success"}` (never actually returned — see above)
+**Response**: `{"status": "success"}`, or HTTP 400 `{"status": "error", "message": "sensitivity must be low, medium or high"}` for any other `sensitivity`.
 
 ---
 
@@ -1062,9 +1061,7 @@ Enable or disable the air-printing / no-extrusion detector (X-Cam AI vision). De
 
 **Example**: `/api/set_airprinting_detector?enabled=true&sensitivity=medium`
 
-**Currently broken**: same defect as `/api/set_spaghetti_detector` above — the route passes `sensitivity` as a raw string, but `BambuPrinter.set_airprinting_detector` calls `sensitivity.value` on it, raising `AttributeError: 'str' object has no attribute 'value'` on every call.
-
-**Response**: `{"status": "success"}` (never actually returned — see above)
+**Response**: `{"status": "success"}`, or HTTP 400 `{"status": "error", "message": "sensitivity must be low, medium or high"}` for any other `sensitivity`.
 
 ---
 
@@ -1260,7 +1257,7 @@ The route always passes a plain string (`str(request.args.get("level"))`), so th
 
 
 **Swagger UI**: [`GET /api/get_all_data`](http://localhost:5000/api/docs#/default/get_all_data)
-Return the full telemetry history used for charting, combined with the current printer state.
+Return the current printer state with the job's state and activity durations. Chart history is served by `/api/history`.
 
 Calls `build_all_data()` internally. See [build\_all\_data() Response Schema](#build_all_data-response-schema) for the complete schema.
 
@@ -1268,45 +1265,15 @@ Calls `build_all_data()` internally. See [build\_all\_data() Response Schema](#b
 
 ---
 
-### GET /api/zoom_in
+### GET /api/history
 
+Rolling telemetry history for the charts: one row per 2.5 s tick, kept for a day.
 
-**Swagger UI**: [`GET /api/zoom_in`](http://localhost:5000/api/docs#/default/zoom_in)
-Zoom in on a telemetry chart (reduce the visible history window by 500 seconds per call).
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `since` | float | no | Epoch seconds. Return only rows newer than this. |
 
-Finds the named collection in `ds.collections` and decrements its `zoom` by 500 seconds. Minimum zoom window is 500 seconds. If the collection has fewer than 500 seconds of data, the call is a no-op.
-
-If `zoom` is currently `0` (show all data), it is first set to `min(3600, max_age)` before decrementing.
-
-**Parameters**:
-
-| Name | Type | Required | Allowed values | Description |
-|------|------|----------|----------------|-------------|
-| `name` | string | yes | `tool`, `bed`, `chamber`, `fan`, `aux_fan`, `exhaust_fan`, `heatbreak_fan`, `tool_0`, `tool_1` | Collection name to zoom. Typically `tool`, `bed`, `chamber`, or `fan`. |
-
-**Example**: `/api/zoom_in?name=tool`
-
-**Response**: `{"status": "success", "printer": {}}`
-
----
-
-### GET /api/zoom_out
-
-
-**Swagger UI**: [`GET /api/zoom_out`](http://localhost:5000/api/docs#/default/zoom_out)
-Zoom out on a telemetry chart (increase the visible history window by 500 seconds per call).
-
-If `zoom + 500 >= max_age`, zoom resets to `0` (show all data).
-
-**Parameters**:
-
-| Name | Type | Required | Allowed values | Description |
-|------|------|----------|----------------|-------------|
-| `name` | string | yes | `tool`, `bed`, `chamber`, `fan`, `aux_fan`, `exhaust_fan`, `heatbreak_fan`, `tool_0`, `tool_1` | Collection name to zoom. |
-
-**Example**: `/api/zoom_out?name=bed`
-
-**Response**: `{"status": "success", "printer": {}}`
+**Response**: `{"fields": ["ts", "tool_0", "tool_1", "bed", "chamber", "part_fan", "aux_fan", "exhaust_fan", "heatbreak_fan"], "interval": 2.5, "retention": 86400, "rows": [[...]]}`. Each row follows `fields`. Temperatures are °C, fans percent; `tool_1` is `null` on a single-extruder printer.
 
 ---
 
@@ -1314,11 +1281,9 @@ If `zoom + 500 >= max_age`, zoom resets to `0` (show all data).
 
 
 **Swagger UI**: [`GET /api/dump_data_ds.collections`](http://localhost:5000/api/docs#/default/dump_data_collections)
-Dump all internal `DataCollection` objects as newline-delimited JSON (JSONL), one collection per line.
+Dump the telemetry history as one JSON array per line, in `/api/history` field order.
 
-**Response**: Plain text, MIME type `application/jsonl+json`. Each line is one JSON-serialised `DataCollection` object.
-
-**Currently broken**: the route calls `json.dumps(..., default=ds.printer.jsonSerializer, ...)`, but `jsonSerializer` is a module-level function in `bpm.bambutools` — it is imported into `bpm.bambuprinter`'s module namespace, not bound as a `BambuPrinter` attribute. `ds.printer.jsonSerializer` raises `AttributeError`, which the `500` error handler reports as `{"status": "error", "message": "AttributeError: 'BambuPrinter' object has no attribute 'jsonSerializer'", ...}` instead of the JSONL success response described above.
+**Response**: plain text, MIME type `application/jsonl+json`.
 
 ---
 
@@ -1342,7 +1307,7 @@ Pause or resume the MQTT connection to the printer.
   "state": "PAUSED"
 }
 ```
-`state` is the `ServiceState` enum name after the toggle: `"PAUSED"` or `"CONNECTED"`.
+`state` is the `ServiceState` enum name after the call: normally `"PAUSED"` or `"CONNECTED"`. From any other state nothing is toggled and that name is returned; a resume with no live connection gives `"QUIT"`.
 
 ---
 
@@ -1356,8 +1321,10 @@ Force a printer reconnection or refresh.
 
 - If `service_state` is not `CONNECTED` and not `PAUSED`: a single-flight lock guards against overlapping reconnects.
   - If a reconnect is already running, the request returns immediately without starting another.
-  - Otherwise a background thread calls `quit()`, waits 1 second, calls `start_session()`, and loops (retrying `start_session()` on `internalException`) until `CONNECTED` — this can take an unbounded amount of time when the printer is unreachable. The thread also respawns the telemetry `DataCollector` thread if it is not alive, since a `quit()`/`start_session()` cycle terminates the old one.
-- Otherwise (already `CONNECTED` or `PAUSED`): calls `refresh()` synchronously to request a `push_status` from the printer.
+  - Otherwise a background thread calls `quit()`, waits 1 second, calls `start_session()`, and loops (retrying `start_session()` on `internalException`, at most every 10 s) until `CONNECTED` — this can take an unbounded amount of time when the printer is unreachable. The thread then lists the SD card and restarts the `DataCollector`, chamber and fan threads that are not running.
+- Otherwise: calls `refresh()` synchronously. When `CONNECTED` it requests a `push_status`; when `PAUSED` it sends nothing.
+
+No call is needed after a lost session: a supervisor checks every 30 s and starts this reconnect when the state is `QUIT`. At startup the server waits at most 30 s for the printer, then serves without it.
 
 **Response** — one of three shapes depending on which branch ran:
 
@@ -1365,7 +1332,7 @@ Force a printer reconnection or refresh.
 |----------|---------|
 | `"accepted"` | Not connected; a background reconnect was just started. |
 | `"reconnecting"` | Not connected; a reconnect was already in progress, so this call was a no-op. |
-| `"success"` | Already connected or paused; `refresh()` ran synchronously. |
+| `"success"` | Already connected or paused; `refresh()` was called (a `push_status` request is sent only when connected). |
 
 All three shapes are `{"status": "<one of the above>", "printer": {}}`. `printer` is always an empty dict in this response. Call `/api/printer` or `/api/get_all_data` for current state, and poll `/api/printer` (or `/api/health_check`) to detect when an `"accepted"` reconnect has actually finished.
 
@@ -1375,27 +1342,17 @@ All three shapes are `{"status": "<one of the above>", "printer": {}}`. `printer
 
 
 **Swagger UI**: [`GET /api/toggle_verbosity`](http://localhost:5000/api/docs#/default/toggle_verbosity)
-Toggle the root logger between `DEBUG` and `INFO` level, and optionally set `config.verbose`.
+Raise the app's own logger (`bpa`) to `DEBUG` for 30 minutes, or put it back. The root logger never changes.
 
-The level always toggles based on the **current** level (not the `verbose` parameter): `INFO → DEBUG`, `DEBUG → INFO`. The `verbose` parameter independently sets `printer.config.verbose`.
-
-**Parameters**:
+If DEBUG is already raised and `verbose` is not `true`, the earlier level is restored. Otherwise DEBUG is raised (the 30 minutes start again).
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `verbose` | bool | no | `"false"` | Exact string `"true"` sets `printer.config.verbose = True`; anything else sets it `False`. Does **not** control which log level is selected. |
+| `verbose` | bool | no | `"false"` | `"true"` (any case) also raises `bpm` to DEBUG and sets `printer.config.verbose`, for the same time. |
 
 **Example**: `/api/toggle_verbosity?verbose=true`
 
-**Response**:
-```json
-{
-  "status": "success",
-  "level": "DEBUG",
-  "verbose": true
-}
-```
-`level` is the new log level name (`"DEBUG"` or `"INFO"`). `verbose` mirrors the value passed in.
+**Response**: `{"status": "success", "level": "DEBUG", "verbose": true, "minutes": 30}`. `level` is the `bpa` level now; `minutes` is `30` while raised, else `0`.
 
 ---
 
@@ -1444,8 +1401,7 @@ The server uses **Flask-SocketIO** with `async_mode="threading"` and `cors_allow
 
 **Direction**: Server → Client
 
-**Trigger**: Emitted inside `on_printer_update(printer)` every time `BambuPrinter` calls its `on_update` callback. This happens on every incoming MQTT `push_status` message from the printer. It is also emitted by the `ChamberMonitor` thread when an external MQTT chamber temperature update is received.
-
+**Trigger**: Emitted inside `on_printer_update(printer)` every time `BambuPrinter` calls its `on_update` callback. This happens on every incoming MQTT `push_status` message from the printer.
 Before emitting, `on_printer_update` performs several automatic side-effects:
 
 - If `gcode_state` transitions to `"FINISH"` and `integrated_external_heater` is `True` and `chamber_temp_target != 0` → calls `request_chamber_target(printer, 0)`: in relay mode it publishes `0` to `<CHAMBER_TOPIC_PREFIX>/target/set`, and in legacy mode it calls `set_chamber_temp_target(0)`.
@@ -1465,146 +1421,28 @@ const socket = io('http://localhost:5000');
 socket.on('printer_update', (data) => {
   // data is identical to the /api/get_all_data response
   const printer = data.printer;
-  const toolSeries = data.tool.series;   // multi-series array
-  const bedSeries  = data.bed.series;    // single-series object {data: [...]}
+  const activities = data.activity_durations;
 });
+socket.on('history_row', ({ row }) => { /* one chart row */ });
 ```
+
+### Event: `history_row`
+
+**Direction**: Server → Client. Emitted on every 2.5 s collector tick. **Payload**: `{"row": [...]}`, one row in the `/api/history` `fields` order.
 
 ---
 
 ## build_all_data() Response Schema
 
-`build_all_data()` is called by both `GET /api/get_all_data` and the `printer_update` Socket.IO event. It assembles historical sensor time-series data sampled every ~2.5 seconds with a 60-minute rolling retention window.
+`build_all_data()` is called by both `GET /api/get_all_data` and the `printer_update` Socket.IO event. It assembles the job's state and activity durations and the printer state. The time series is served by `/api/history`.
 
 ### Top-level keys
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `tool` | object | Extruder temperature history. Multi-series. |
-| `bed` | object | Heated-bed temperature history. Single series. |
-| `chamber` | object | Chamber temperature history. Single series. |
-| `fan` | object | All fan speed histories. Multi-series. |
 | `gcode_state_durations` | object | Cumulative seconds spent in each `gcode_state` since the last job start. |
 | `activity_durations` | object | Seconds per activity and detail since the last job start, for the Job Activity chart. |
 | `printer` | object | Full `BambuPrinter.toJson()` result, or error object when no live data. |
-
-### Chart object structure (bed, chamber)
-
-`bed` and `chamber` use a **single-series** structure:
-
-```json
-{
-  "minVal": 19.0,
-  "maxVal": 65.0,
-  "zoom": 0,
-  "maxAge": -3595,
-  "xAxis": {
-    "data": [-3595, -3590, -3585, ..., 0]
-  },
-  "series": {
-    "data": [22.3, 22.3, 59.1, ..., 60.0]
-  }
-}
-```
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `minVal` | float | Y-axis minimum (data minimum minus a padding margin). |
-| `maxVal` | float | Y-axis maximum (data maximum plus a padding margin). |
-| `zoom` | int | Active zoom window in seconds. `0` = show all available data. |
-| `maxAge` | int | X-axis value of the oldest visible data point (negative seconds). Absent when no data points exist. |
-| `xAxis.data` | int[] | Time offsets in seconds relative to now. `0` = current time; negative values are in the past. |
-| `series.data` | float[] | Temperature values in °C, aligned 1-to-1 with `xAxis.data`. |
-
-### Chart object structure (tool)
-
-`tool` uses a **multi-series** structure. Series data is sourced from per-extruder temperature tracking (`extruders[0].temp`, `extruders[1].temp`).
-
-- **Single-extruder printers** (X1, P1, A1, P2, H2S): one series labelled `"Tool"`.
-- **Dual-extruder H2D / H2D Pro**: two series labelled `"Right"` and `"Left"`.
-
-Only series that have collected data points are included (no phantom series on single-extruder printers).
-
-```json
-{
-  "minVal": 19.0,
-  "maxVal": 230.0,
-  "zoom": 1500,
-  "maxAge": -1503,
-  "xAxis": {
-    "data": [-1503, -1500, -1495, ..., 0]
-  },
-  "series": [
-    {
-      "data": [22.1, 22.1, 220.0, ..., 220.5],
-      "label": "Right",
-      "color": "#e15759"
-    },
-    {
-      "data": [22.0, 22.0, 215.0, ..., 215.2],
-      "label": "Left",
-      "color": "#76b7b2"
-    }
-  ]
-}
-```
-
-Gaps between sparse samples are filled by step-interpolation (`_step_fill`): the last known value is held until a new sample is available.
-
-| Series label | Color | Source |
-|---|---|---|
-| `"Tool"` (single extruder) | `#e15759` | `extruders[0].temp` |
-| `"Right"` (H2D) | `#e15759` | `extruders[0].temp` |
-| `"Left"` (H2D) | `#76b7b2` | `extruders[1].temp` |
-
-### Chart object structure (fan)
-
-`fan` uses a **multi-series** structure combining all four fan speed collections. The merged x-axis is the sorted union of all individual fan x-axes. Gaps are step-filled.
-
-The `zoom` and `maxAge` fields on the `fan` object come from the `fan` (part-cooling) collection only.
-
-```json
-{
-  "minVal": -0.1,
-  "maxVal": 101.0,
-  "zoom": 0,
-  "maxAge": -3595,
-  "xAxis": {
-    "data": [-3595, -3590, ..., 0]
-  },
-  "series": [
-    {
-      "data": [0.0, 0.0, 80.0, ..., 80.0],
-      "label": "Part Cooling",
-      "color": "#af7aa1"
-    },
-    {
-      "data": [60.0, 60.0, 60.0, ..., 60.0],
-      "label": "Auxiliary",
-      "color": "#4e79a7"
-    },
-    {
-      "data": [100.0, 100.0, 100.0, ..., 100.0],
-      "label": "Exhaust",
-      "color": "#f28e2c"
-    },
-    {
-      "data": [40.0, 40.0, 40.0, ..., 40.0],
-      "label": "Heatbreak",
-      "color": "#59a14f"
-    }
-  ]
-}
-```
-
-| Series label | Color | Source (`BambuClimate` field) |
-|---|---|---|
-| `"Part Cooling"` | `#af7aa1` | `climate.part_cooling_fan_speed_percent` |
-| `"Auxiliary"` | `#4e79a7` | `climate.aux_fan_speed_percent` |
-| `"Exhaust"` | `#f28e2c` | `climate.exhaust_fan_speed_percent` |
-| `"Heatbreak"` | `#59a14f` | `climate.heatbreak_fan_speed_percent` |
-
-All fan values are in percent (0–100). Raw printer values on 0–15 scale are converted via `scaleFanSpeed()` before storage.
 
 ### gcode_state_durations
 
@@ -1624,7 +1462,7 @@ Cumulative elapsed seconds per `gcode_state` since the last job start (or applic
 
 ### activity_durations
 
-What the printer was doing, `{activity: {detail: seconds}}`, cleared with `gcode_state_durations` when a new job starts. Each 2.5 s tick is classified by `api/helpers.py` `classify_activity`, because a printer can report `RUNNING` while it levels the bed, calibrates or swaps filament. In order: a job in `PAUSE` is `Paused`, with the reason as detail (`Filament change`, `Filament runout / AMS`, `User pause`, `Gcode pause`, `Error pause`, else `Paused`); a live spool step (`filament_step`) is a `Filament change` (`Cut`, `Pull back`, `Push new`, `Heat nozzle`, `Purge`, ...); `FINISH`, `FAILED` and `IDLE` ignore their stale stage (a spool step still counts); then the stage (`stg_cur`) decides `Preparing` and `Printing`. Activities: `Preparing`, `Printing`, `Filament change`, `Paused`, `Idle`. `Finished` and `Failed` are classified but not counted, since the printer stays in them until the next job. An activity with nothing finer uses its own name as the detail.
+What the printer was doing, `{activity: {detail: seconds}}`, cleared with `gcode_state_durations` when a new job starts. Each 2.5 s tick is classified by `api/helpers.py` `classify_activity`, because a printer can report `RUNNING` while it levels the bed, calibrates or swaps filament. In order: a job in `PAUSE` is `Paused`, with the reason as detail (`Filament change`, `Filament runout / AMS`, `User pause`, `Gcode pause`, `Error pause`, else `Paused`); a live spool step (`filament_step`) is a `Filament change` (`Cut`, `Pull back`, `Push new`, `Heat nozzle`, `Purge`, ...); `FINISH`, `FAILED` and `IDLE` ignore their stale stage (a spool step still counts); then the stage (`stg_cur`) decides: a filament stage is `Filament change` / `Between steps`, else `Preparing` or `Printing`. Activities: `Preparing`, `Printing`, `Filament change`, `Paused`, `Idle`, and any other `gcode_state` under its own name. `Finished` and `Failed` are classified but not counted, since the printer stays in them until the next job. An activity with nothing finer uses its own name as the detail.
 
 ```json
 {
@@ -1665,14 +1503,19 @@ All endpoints are protected by Flask's `@app.errorhandler(500)` which returns:
 
 ### 304 Not Modified
 
-Returned only by `GET /api/printer` when no live data is available:
-```json
-{"status": "error", "reason": "no data to send"}
-```
+Returned only by `GET /api/printer` when no live data is available. No body.
+
+### 400 Bad Request
+
+A refused request. The text is in `reason` (uploads, downloads, air filtration, AMS dryer), `message` (`print_3mf`, detectors) or `error` (`hms_action`).
+
+### 502 Bad Gateway
+
+`{"status": "error", "reason": "SD card listing failed"}` from the four SD card list and refresh routes.
 
 ### 404 Not Found
 
-Returned by `GET /api/get_3mf_props_for_file` and `GET /api/get_current_3mf_props`:
+Returned by `GET /api/get_3mf_props_for_file` when the file was read but no plate could be parsed, and by `GET /api/get_current_3mf_props` when there is no job. A path that is not on the SD card answers `500`, not `404`.
 ```json
 {"status": "error", "message": "No file found", "file": "/path/to/file.3mf"}
 ```
@@ -1703,14 +1546,15 @@ Returned on any unhandled exception (including invalid enum names, missing requi
 | `clean_print_error_uiop` | `(print_error: int = 0)` | Sends the UI dialog-close acknowledgment Bambu Studio sends alongside `clean_print_error`; without it the printer stays in a "waiting for UI acknowledgment" state. |
 | `ftp_connection` | `()` — context manager | Yields an `IoTFTPSClient` connected to the printer's SD card; used internally by every FTPS-backed method above. |
 | `get_current_bind_list` | `(state: BambuState) -> list[dict]` | Builds the `manual_ams_bind` list the H2D dual-extruder firmware requires when binding AMS units to extruders. |
+| `read_extrusion_calibrations` | `(timeout: float = 5.0) -> list[dict]` | Reads the printer's saved pressure advance (K) table and waits for the reply. Changes nothing. |
 | `rename_printer` | `(new_name: str)` | Renames the printer (`update`/`RENAME_PRINTER`). |
 | `sdcard_file_exists` | `(path: str) -> bool` | Checks whether a file exists on the SD card via FTPS. |
-| `select_extrusion_calibration_profile` | `(tray_id: int, cali_idx: int = -1)` | Selects a saved extrusion (k-factor) calibration profile for a tray. |
 | `send_anything` | `(anything: str)` | Publishes an arbitrary JSON string directly to the printer's MQTT request topic — bypasses all validation; `anything` must already be valid JSON. |
+| `set_chamber_temp` | `(value: float)` | Injects a chamber temperature from an external source; publishes nothing. BPA's chamber relay calls it. |
 | `set_exhaust_fan_speed` | `(value: int)` | For a printer whose exhaust fan is external (`BambuConfig.external_exhaust_fan`), injects its speed in percent into `climate.exhaust_fan_speed_percent` and `climate.zone_exhaust_percent`. Publishes nothing; bambu-printer-app's fan relay calls it from Home Assistant's state topic. |
 | `set_spool_k_factor` | `(tray_id, k_value, n_coef=1.4, nozzle_temp=-1, bed_temp=-1, max_volumetric_speed=-1)` | **Deprecated** (broken on recent Bambu firmware) — use `select_extrusion_calibration_profile` instead. |
 
-Read-only or setter-only properties not surfaced by any route: `internalException`, `cached_sd_card_contents`, `cached_sd_card_3mf_files`, `bed_temp_target_time`, `tool_temp_target_time`, `chamber_temp_target_time`, `fan_speed_target_time`, `printer_state`, `active_job_info`, `config`, `client`, `on_update`, `recent_update`, and the deprecated `skipped_objects`, `nozzle_diameter`, `nozzle_type` (superseded by `printer_state.active_nozzle`).
+Properties with no route of their own (most of their data is in `/api/printer`): `internalException`, `cached_sd_card_contents`, `cached_sd_card_3mf_files`, `last_good_sd_card_3mf_files`, `bed_temp_target_time`, `tool_temp_target_time`, `chamber_temp_target_time`, `fan_speed_target_time`, `printer_state`, `active_job_info`, `config`, `client`, `on_update`, `recent_update`, and the deprecated `skipped_objects`, `nozzle_diameter`, `nozzle_type` (superseded by `printer_state.active_nozzle`).
 
 ---
 
@@ -1722,8 +1566,9 @@ Required at startup:
 BAMBU_HOSTNAME=192.168.1.100       # Printer IP address
 BAMBU_ACCESS_CODE=12345678         # 8-character printer access code
 BAMBU_SERIAL_NUMBER=00M12345678901 # Full printer serial number
-INTEGRATED_EXTERNAL_HEATER=FALSE   # Set TRUE to enable the external chamber heater
 ```
+
+`INTEGRATED_EXTERNAL_HEATER=TRUE` (optional, default off) enables the external chamber heater.
 
 `BAMBU_SERIAL_NUMBER` is validated at startup against `^[A-Za-z0-9]+$` — any other character (including `.`, `/`, or a leading `/` that `Path.__truediv__` would treat as absolute) exits the process before the server starts, since the value becomes a directory name under `./uploads/`.
 
@@ -1759,6 +1604,17 @@ CHAMBER_REQUESTED_STATE_TOPIC=chamber/set
 CHAMBER_CURRENT_STATE_TOPIC=chamber/state
 CHAMBER_STATE_ON_VALUE=ON
 CHAMBER_STATE_OFF_VALUE=OFF
+```
+
+Logging and nginx, all optional:
+
+```bash
+BPA_LOG_LEVEL=INFO                 # DEBUG, INFO or WARNING
+BPA_LOG_SWITCH=                    # live level switch file, default api/log-switch
+BPA_LOG_MAX_BYTES=10485760         # output.log rotates at this size
+BPA_LOG_KEEP=5                     # gzipped old files kept
+BPA_LOG_MAX_DAYS=14                # old files deleted after this
+BAMBU_CUSTOM_NGINX_CONF=           # nginx config to use instead of the built-in one
 ```
 
 Setup, topic contracts and the Home Assistant reference automations for both features: [container.md](container.md), and the bambu-printer-app operators guide.
@@ -1801,16 +1657,12 @@ const BASE = 'http://localhost:5000';
 const socket = io(BASE);
 socket.on('printer_update', (data) => {
   const printer = data.printer;
-  // data.tool.series is an array of {data, label, color}
-  const toolSeries = data.tool.series;
-  // data.bed.series is a plain object {data: [...]}
-  const bedTemps = data.bed.series.data;
   console.log('gcode_state:', printer._printer_state?.gcode_state);
 });
 
 // Control endpoints
 await axios.get(`${BASE}/api/set_light_state`, { params: { state: 'on' } });
-await axios.get(`${BASE}/api/set_speed_level`, { params: { level: '2' } });
+await axios.get(`${BASE}/api/set_speed_level`, { params: { level: 'standard' } });
 
 // Upload and print
 const formData = new FormData();
@@ -1876,6 +1728,7 @@ For comprehensive documentation of all data structures, attributes, and telemetr
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.6 | 2026-12-25 | Checked against the code of 2026-12-25: added `/api/history`, `/api/select_extrusion_calibration`, the `history_row` event, the 400 and 502 answers and the logging settings; removed `/api/set_spool_k_factor`, `/api/zoom_in`, `/api/zoom_out` and the chart objects `get_all_data` no longer returns; corrected the detector routes, `toggle_verbosity`, reconnect and 3MF error answers |
 | 1.5 | 2026-12-22 | `/api/print_3mf`: `bl` and `flow` take `off`, `on` and `auto`, and the new `nozzle_offset` parameter does too. The print command now sends `vibration_cali` false, as Bambu Studio does |
 | 1.4 | 2026-09-27 | Verification pass against current source: added `filament_catalog`, `set_enhanced_cooling_fan_speed_target`, `clear_command_errors`, `ping`, `retry_project_info`, `start_ams_dryer`, `stop_ams_dryer`, and a Library-Only Methods section; corrected `/api/printer`'s single-condition check, `set_speed_level`'s actual accepted values, `trigger_printer_refresh`'s async reconnect behaviour, `set_nozzle_details`'s `nozzle_flow`/`extruder_id` parameters, `load_filament`/`unload_filament`'s `ams_id` parameter, the per-serial upload/download staging directory, `get_3mf_props_for_file`'s `plate` default and `slicer_settings` metadata key, and the `dump_data_ds.collections`/`jsonSerializer` defect; added `BAMBU_SERIAL_NUMBER` validation note |
 | 1.3 | 2026-06-10 | Full rewrite from source: corrected `build_all_data()` multi-series schema for `tool` and `fan`, fixed file-operation response bodies (all return updated SD card tree, not custom dicts), documented Socket.IO `printer_update` event, added `gcode_state_durations`, corrected `set_spool_k_factor` stub status, corrected `print_3mf` `plate` required/default behaviour, corrected `toggle_verbosity` level-toggle logic, added `NOZZLE_BLOB_DETECT`/`AIR_PRINT_DETECT` to `set_print_option`, expanded environment variables section |

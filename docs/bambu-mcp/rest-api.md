@@ -1046,10 +1046,12 @@ error on the next push_status.
 
 ### POST /api/print_3mf
 
-⚠️ Start printing a .3mf file from SD card. ?filename=&platenum=&plate=AUTO|COOL_PLATE|ENG_PLATE|HOT_PLATE|TEXTURED_PLATE&use_ams=true|false&ams_mapping=&bl=off|on|auto&flow=off|on|auto&nozzle_offset=off|on|auto&tl=true|false
+⚠️ Start printing a .3mf file from SD card. ?filename=&platenum=&plate=AUTO|COOL_PLATE|ENG_PLATE|HOT_PLATE|TEXTURED_PLATE&use_ams=true|false&ams_mapping=&bl=off|on|auto&flow=off|on|auto&nozzle_offset=off|on|auto&tl=true|false&plate_clear=camera|user
 
 ⚠️ WRITE OPERATION — requires explicit user confirmation before calling.
 ⛔ BLOCKED during active prints (gcode_state RUNNING or PREPARE) — returns 409.
+⛔ Returns 409 unless plate_clear says who found the plate clear: camera after a check_plate look
+that saw where the job prints, or user when a person looked.
 Returns 400 when bpm refuses the plate, for example use_ams=false on a dual-nozzle plate
 that carries no extruder map, and for a calibration value other than off, on or auto.
 
@@ -1065,6 +1067,7 @@ that carries no extruder map, and for a calibration value other than off, on or 
 - `flow` (one of `"off"`, `"on"`, `"auto"`, required, example `off`): Flow dynamics calibration before printing. auto skips it when the filament was calibrated recently. true and false still work. Default off.
 - `nozzle_offset` (one of `"off"`, `"on"`, `"auto"`, required, example `auto`): Nozzle offset calibration before printing, on printers with two nozzles. Others ignore it. Default auto.
 - `tl` (boolean, required, example `false`): Record a timelapse of the print.
+- `plate_clear` (one of `"camera"`, `"user"`, example `user`): Who says the build plate is clear. camera: check_plate was called since the last job and its picture was looked at. user: a person looked. Refused (409) when empty, or when camera has no look that counts.
 
 **Responses**
 

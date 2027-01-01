@@ -670,6 +670,12 @@ def build_nozzle_identifier(
     Examples
     --------
     `HS00-0.4`, `HH01-0.6`, `HU00-0.4`
+
+    Raises
+    ------
+    `ValueError`
+        For a material other than stainless steel, hardened steel or tungsten carbide, or
+        a flow type other than standard, high flow or TPU high flow.
     """
 
     material = _TYPE_TO_MATERIAL_CODE.get(nozzle_type)
@@ -1204,7 +1210,8 @@ def parseFilamentStep(
         holder (`VT_LOAD`), -1 is no target (`UNLOAD`), anything else is an AMS load.
     * filament_at_extruder : bool - the printer's `hw_switch_state` (True when unknown).
         Studio names codes 0x05 and 0x07 of an AMS load differently when it is False.
-    * previous : FilamentStep - the step before; code 0x09 is a wait that keeps it.
+    * previous : FilamentStep - the step before; on an AMS load or unload, code 0x09 is a
+        wait that keeps it (an external-holder load reads `IDLE`).
 
     Returns `(FilamentStep, FilamentStepType)`; `IDLE` when no change runs or the code
     is not one Studio names for that kind of change.
@@ -1257,7 +1264,7 @@ def parseExtruderInfo(info_int: int) -> ExtruderInfoState:
 
 def parseExtruderStatus(stat_int: int) -> ExtruderStatus:
     """
-    Decodes the operational extruder state using the exhaustive Enum map.
+    Decodes the extruder `stat` bits into `ACTIVE`, `HEATING` or `IDLE`.
     """
     working_bits = (stat_int >> 8) & 0x03
     if working_bits in (0x02, 0x03):
@@ -1603,8 +1610,8 @@ def cache_write(cache_dir: Path, key: str, value: Any) -> None:
     Persist *value* to ``cache_dir/<key>.json``.
 
     *value* must be JSON-serializable (dict, list, scalar).  The cache
-    directory is created if it does not already exist.  All errors are
-    silently swallowed so callers never need to guard this call.
+    directory is created if it does not already exist.  Errors are logged as a
+    warning and not raised, so callers never need to guard this call.
 
     Args:
         cache_dir: Directory under ``bpm_cache_path`` (e.g. ``…/elapsed``).

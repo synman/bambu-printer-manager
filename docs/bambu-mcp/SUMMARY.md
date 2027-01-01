@@ -16,6 +16,7 @@
     * [Snapshots & Monitoring Data](tools/snapshots.md)
     * [Charts](tools/charts.md)
     * [Calibration Photos](tools/calibration-photos.md)
+    * [Plate Check](tools/plate-check.md)
     * [Print Tuning](tools/print-tuning.md)
     * [Skills](tools/skills.md)
 * [REST API](rest-api.md)

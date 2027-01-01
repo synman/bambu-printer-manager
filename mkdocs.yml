@@ -1,6 +1,6 @@
 site_name: bambu-printer-manager
-site_url: https://github.com
-repo_url: https://github.com/
+site_url: https://synman.github.io/bambu-printer-manager/
+repo_url: https://github.com/synman/bambu-printer-manager
 watch:
   - src
 nav:

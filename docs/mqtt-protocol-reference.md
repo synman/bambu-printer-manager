@@ -6,7 +6,7 @@ This document provides a comprehensive breakdown of MQTT message structures used
 
 - **[Data Dictionary](data-dictionary.md)** — Complete reference of all printer state attributes, telemetry paths, and data types
 - **[API Reference](api-reference.md)** — REST API endpoints mapping to MQTT operations
-- **[Container Setup](container.md)** — Docker deployment with full MQTT integration examples
+- **[Container Setup](container.md)** — Docker deployment, including the external chamber heater and exhaust fan MQTT topics
 
 ## Communication Architecture
 
@@ -17,9 +17,27 @@ This document provides a comprehensive breakdown of MQTT message structures used
 
 **Message Format**: All messages are JSON objects sent via MQTT with UTF-8 encoding.
 
-**Sequence IDs**: All request commands include a `sequence_id` field (typically `"0"`) for tracking.
+**Sequence IDs**: Request commands carry a `sequence_id` field, always `"0"`; `set_accessories` is the one command sent without it.
 
-**Push vs Report**: There is no separate `/push` topic. "Push" messages are telemetry messages with `command="push_status"` received on the `/report` topic. These represent real-time state changes pushed by the printer. The outbound `pushing` command namespace in requests allows you to control push behavior (start/stop push updates).
+**Push vs Report**: There is no separate `/push` topic. "Push" messages are telemetry messages with `command="push_status"` received on the `/report` topic. These represent real-time state changes pushed by the printer. bpm sends one `pushing` command, `pushall`, together with `info`/`get_version`: on connect, after `watchdog_timeout` seconds with no report, on `BambuPrinter.refresh()`, and 10 s after an `ams_filament_setting` reply. `{"pushing": {"sequence_id": "0", "command": "pushall", "version": 1, "push_target": 1}}` `{"info": {"sequence_id": "0", "command": "get_version"}}`
+
+**Report Fields Read by bpm**
+
+| Field | Read into |
+|---|---|
+| `info.module[]` (`name`, `product_name`, `sw_ver`, `sn`) | firmware versions; AMS serial and model |
+| `print.command`, `result`, `reason`, `err_code` | replies: `project_file`, `extrusion_cali_get`, `ams_filament_setting`, `ams_filament_drying`, `ams_change_filament`, `set_ctt` |
+| `gcode_state`, `stg_cur`, `subtask_name`, `gcode_file`, `task_id`, `print_type`, `layer_num`, `total_layer_num`, `mc_percent`, `mc_remaining_time` | job state and progress |
+| `bed_temper`, `bed_target_temper`, `nozzle_temper`, `nozzle_target_temper`, `chamber_temper` | temperatures |
+| `nozzle_type`, `nozzle_diameter`, `nozzle_id` | installed nozzle |
+| `device.extruder`, `device.nozzle`, `device.ctc`, `device.airduct`, `device.ext_tool` | extruders, nozzles, chamber heater, air duct, toolhead extension |
+| `cooling_fan_speed`, `heatbreak_fan_speed`, `big_fan1_speed`, `big_fan2_speed` | fan speeds |
+| `ams` (`ams[]`, `ams_exist_bits`, `tray_exist_bits`, `tray_now`, `tray_tar`, `power_on_flag`, `insert_flag`), `ams_status`, `hw_switch_state` | AMS units, trays, change step |
+| `vt_tray`, `vir_slot` | external spools |
+| `home_flag` | print option states and their support flags |
+| `xcam`, `fun`, `stat` | detector states, capabilities, chamber door and lid |
+| `lights_report`, `spd_lvl`, `s_obj`, `wifi_signal` | light, speed level, skipped objects, Wi-Fi |
+| `print_error`, `hms` | errors |
 
 ---
 
@@ -27,17 +45,18 @@ This document provides a comprehensive breakdown of MQTT message structures used
 
 | Command | Category | Description |
 |---------|----------|-------------|
-| [AMS Control Commands](#ams-control-commands) | AMS | Resume, pause, or reset AMS |
+| [AMS Control Commands](#ams-control-commands) | AMS | Resume, pause, reset, done, or abort an AMS operation |
 | [AMS Filament Drying](#ams-filament-drying) | Filament | Configure AMS drying parameters |
 | [AMS Get RFID](#ams-get-rfid) | AMS | Read RFID tag from AMS slot |
 | [AMS User Settings](#ams-user-settings) | AMS | Configure AMS startup and tray read options |
-| [Aux Fan (Hotend Cooling)](#aux-fan-hotend-cooling) | Fan | Set auxiliary fan speed |
+| [Aux Fan (Chamber Recirculation)](#aux-fan-chamber-recirculation) | Fan | Set auxiliary fan speed |
 | [Buildplate Marker Detection](#buildplate-marker-detection) | Settings | Enable/disable buildplate marker detection |
 | [Chamber Air Conditioning Mode](#chamber-air-conditioning-mode) | Settings | Control chamber AC/ventilation mode |
 | [Chamber Light Control](#chamber-light-control) | System | Toggle chamber lights on/off |
 | [Clear Print Error](#clear-print-error) | Print Job | Clear an active print_error and its UI acknowledgment |
 | [Exhaust Fan](#exhaust-fan) | Fan | Set exhaust fan speed |
 | [Extrusion Calibration Profile](#extrusion-calibration-profile) | Calibration | Select extrusion calibration profile for tray |
+| [Extrusion Calibration Table](#extrusion-calibration-table) | Calibration | Read the printer's extrusion calibration table |
 | [Extrusion Cali Set (Spool K Factor)](#extrusion-cali-set-spool-k-factor) | Calibration | Deprecated: set a tray's linear-advance k factor |
 | [Load Filament / Change Filament](#load-filament-change-filament) | Filament | Load or change filament in AMS slot |
 | [Pause Print](#pause-print) | Print Job | Pause the current print job |
@@ -87,7 +106,7 @@ This document provides a comprehensive breakdown of MQTT message structures used
 | `command` | string | `"gcode_line"` | Instructs printer to execute raw G-code |
 | `param` | string | `"M140 S60\n"` | M140 G-code command: S = temperature in °C (0-120 typical) |
 
-**Data Dictionary Correlation**: [`bed_temp_target`](data-dictionary.md#bambustate), [`bed_temp`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`bed_temp_target`](data-dictionary.md#bambuclimate), [`bed_temp`](data-dictionary.md#bambuclimate)
 
 **Data Dictionary Reference**: Related attributes in [Bed Temperature](data-dictionary.md#bed-temperature) section
 
@@ -128,7 +147,7 @@ printer.set_bed_temp_target(60)  # Set bed to 60°C
 - The T parameter is only included when `tool_num >= 0` is provided to the Python method
 - When `tool_num == -1` (default), the T parameter is omitted (applies to active tool)
 
-**Data Dictionary Correlation**: [`active_nozzle_temp_target`](data-dictionary.md#extruderstate)
+**Data Dictionary Correlation**: [`active_nozzle_temp_target`](data-dictionary.md#bambustate)
 
 **Data Dictionary Reference**: Related attributes in [ExtruderState](data-dictionary.md#extruderstate) section
 
@@ -167,7 +186,7 @@ printer.set_nozzle_temp_target(210, tool_num=1)  # Set extruder 2 to 210°C
 | `ctt_val` | integer | 20-60°C | Target chamber temperature |
 | `temper_check` | boolean | `true`/`false` | Enable/disable temperature validation |
 
-**Data Dictionary Correlation**: [`chamber_temp_target`](data-dictionary.md#bambustate), [`chamber_temp`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`chamber_temp_target`](data-dictionary.md#bambuclimate), [`chamber_temp`](data-dictionary.md#bambuclimate)
 
 **Data Dictionary Reference**: Related attributes in [Chamber Temperature](data-dictionary.md#chamber-temperature) section
 
@@ -196,7 +215,7 @@ printer.set_chamber_temp_target(45)  # Set chamber to 45°C
   "print": {
     "sequence_id": "0",
     "command": "gcode_line",
-    "param": "M106 P1 S191\n"
+    "param": "M106 P1 S191.0\n"
   }
 }
 ```
@@ -205,15 +224,15 @@ printer.set_chamber_temp_target(45)  # Set chamber to 45°C
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `param` | string | `"M106 P1 S191\n"` | G-code: P1 = part cooling fan, S = speed 0-255 (191 ≈ 75%) |
+| `param` | string | `"M106 P1 S191.0\n"` | G-code: P1 = part cooling fan, S = speed 0-255 (191 ≈ 75%) |
 
-**Data Dictionary Correlation**: [`part_cooling_fan_speed_percent`](data-dictionary.md#bambustate), [`part_cooling_fan_speed_target_percent`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`part_cooling_fan_speed_percent`](data-dictionary.md#bambuclimate), [`part_cooling_fan_speed_target_percent`](data-dictionary.md#bambuclimate)
 
 **Data Dictionary Reference**: Related attributes in [Fan Speed Attributes](data-dictionary.md#fan-speed-attributes) section
 
 **Python Method**: `BambuPrinter.set_part_cooling_fan_speed_target_percent(value: int)`
 
-**Input Validation**: Accepts 0-100% and automatically converts to 0-255 (multiplies by 2.55)
+**Input Validation**: Takes a percent and multiplies by 2.55 (rounded). Negative values become 0; values above 100 are not clamped
 
 **Example Usage**:
 ```python
@@ -222,7 +241,7 @@ printer.set_part_cooling_fan_speed_target_percent(75)  # 75% speed
 
 ---
 
-### Aux Fan (Hotend Cooling)
+### Aux Fan (Chamber Recirculation)
 
 **MQTT Topic**: `device/{serial}/request`
 
@@ -234,7 +253,7 @@ printer.set_part_cooling_fan_speed_target_percent(75)  # 75% speed
   "print": {
     "sequence_id": "0",
     "command": "gcode_line",
-    "param": "M106 P2 S255\n"
+    "param": "M106 P2 S255.0\n"
   }
 }
 ```
@@ -243,9 +262,9 @@ printer.set_part_cooling_fan_speed_target_percent(75)  # 75% speed
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `param` | string | `"M106 P2 S255\n"` | G-code: P2 = auxiliary/chamber fan, S = speed 0-255 |
+| `param` | string | `"M106 P2 S255.0\n"` | G-code: P2 = auxiliary/chamber fan, S = speed 0-255 |
 
-**Data Dictionary Correlation**: [`aux_fan_speed_percent`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`aux_fan_speed_percent`](data-dictionary.md#bambuclimate)
 
 **Data Dictionary Reference**: Related attributes in [Fan Speed Attributes](data-dictionary.md#fan-speed-attributes) section
 
@@ -270,7 +289,7 @@ printer.set_aux_fan_speed_target_percent(100)  # Full speed
   "print": {
     "sequence_id": "0",
     "command": "gcode_line",
-    "param": "M106 P3 S255\n"
+    "param": "M106 P3 S255.0\n"
   }
 }
 ```
@@ -279,18 +298,43 @@ printer.set_aux_fan_speed_target_percent(100)  # Full speed
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `param` | string | `"M106 P3 S255\n"` | G-code: P3 = exhaust/chamber fan, S = speed 0-255 |
+| `param` | string | `"M106 P3 S255.0\n"` | G-code: P3 = exhaust/chamber fan, S = speed 0-255 |
 
-**Data Dictionary Correlation**: [`exhaust_fan_speed_percent`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`exhaust_fan_speed_percent`](data-dictionary.md#bambuclimate)
 
 **Data Dictionary Reference**: Related attributes in [Fan Speed Attributes](data-dictionary.md#fan-speed-attributes) section
 
 **Python Method**: `BambuPrinter.set_exhaust_fan_speed_target_percent(value: int)`
 
+With `config.external_exhaust_fan` set, nothing is published.
+
 **Example Usage**:
 ```python
 printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
 ```
+
+---
+
+### Toolhead Enhanced Cooling Fan
+
+**MQTT Topic**: `device/{serial}/request`
+
+**Command Name**: `gcode_line`
+
+**Message Structure**:
+```json
+{
+  "print": {
+    "sequence_id": "0",
+    "command": "gcode_line",
+    "param": "M106 P9 S255.0\n"
+  }
+}
+```
+
+**Python Method**: `BambuPrinter.set_enhanced_cooling_fan_speed_target_percent(value: int)`
+
+The printer reports no telemetry for this fan.
 
 ---
 
@@ -375,7 +419,8 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
     "command": "project_file",
     "sequence_id": "0",
     "use_ams": true,
-    "ams_mapping": "[0,1,2,3]",
+    "ams_mapping": [0,1,2,3],
+    "ams_mapping2": [{"ams_id": 0, "slot_id": 0}, {"ams_id": 0, "slot_id": 1}, {"ams_id": 0, "slot_id": 2}, {"ams_id": 0, "slot_id": 3}],
     "bed_type": "textured_plate",
     "url": "ftp:///jobs/model.gcode.3mf",
     "file": "/jobs/model.gcode.3mf",
@@ -399,11 +444,12 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `url` | string | `"ftp:///path.3mf"` | FTP URL to print file on SD card. **A1/P1 series only**: `bpm` sends `file:///sdcard{path}` instead of an `ftp://` URL. |
+| `url` | string | `"ftp:///path.3mf"` | FTP URL to print file on SD card. **A1, A2 and P1 series** (A1, A1 mini, A2L, P1P, P1S): `bpm` sends `file:///sdcard{path}` instead of an `ftp://` URL. |
+| `md5` | string | `""` | MD5 of the `.3mf` when bpm has its metadata cached, else `""`. The printer echoes it |
 | `file` | string | `"/path.3mf"` | Local file path on printer |
 | `param` | string | `"Metadata/plate_1.gcode"` | Plate metadata path (# replaced with plate number) |
 | `use_ams` | boolean | `true`/`false` | Use AMS for print |
-| `ams_mapping` | string | `"[0,1,4,128]"` | JSON array of absolute tray IDs per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped) |
+| `ams_mapping` | array of int | `[0,1,4,128]` | Absolute tray ID per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped). Python takes it as a JSON string |
 | `bed_type` | string | `"auto"`, `"hot_plate"`, `"textured_plate"` | Bed plate type |
 | `bed_leveling` | boolean | `true` | Auto bed leveling before print |
 | `flow_cali` | boolean | `true` | Extrusion flow calibration before print |
@@ -412,7 +458,7 @@ printer.set_exhaust_fan_speed_target_percent(50)  # 50% speed
 | `layer_inspect` | boolean | `true` | Enable layer inspection |
 | `vibration_cali` | boolean | `false` | Vibration calibration request. Always sent false, as Bambu Studio does. The vibration sweep in the start G-code of a stock Bambu Studio profile runs either way |
 
-**Data Dictionary Correlation**: [`active_job_info`](data-dictionary.md#bambustate), [`gcode_state`](data-dictionary.md#bambustate)
+**Data Dictionary Correlation**: [`active_job_info`](data-dictionary.md#activejobinfo), [`gcode_state`](data-dictionary.md#bambustate)
 
 **Data Dictionary Reference**: Related attributes in [BambuState](data-dictionary.md#bambustate) section
 
@@ -520,13 +566,13 @@ printer.clean_print_error_uiop(print_error=50348044)
 | `ams_id` | integer | 0-3, 128+, 254, 255 | AMS unit (0-3 AMS / AMS 2 Pro / AMS Lite, 128+ AMS HT), or an external holder: 254 (the left/deputy holder, or the only one), 255 (the right/main holder of a dual-nozzle printer) |
 | `slot_id` | integer | 0-3, 255 | Slot within the unit (0 for an AMS HT or a holder); 255 marks an unload |
 | `target` | integer | 0-15, 128+, 254, 255 | Load: the absolute tray id `ams_id * 4 + slot_id` for an AMS unit, else `ams_id` itself (AMS HT, holders). Unload: 255 |
-| `soft_temp` | integer | 0 | Softening temperature (currently unused) |
+| `soft_temp` | integer | 0 | Softening temperature (currently unused); sent on a load only |
 | `tar_temp` | integer | -1, 210 | Target temperature: -1 (auto) on a bpm load, 210 on an unload |
 | `curr_temp` | integer | -1, 210 | Current temperature: -1 (auto) on a bpm load, 210 on an unload |
 
-**Data Dictionary Correlation**: [`active_tray_id`](data-dictionary.md#amsunitstate), [`active_tray_state`](data-dictionary.md#amsunitstate), [`ams_units[].trays[].active`](data-dictionary.md#amsunitstate)
+**Data Dictionary Correlation**: [`active_tray_id`](data-dictionary.md#bambustate), [`active_tray_state`](data-dictionary.md#bambustate)
 
-**Data Dictionary Reference**: Related attributes in [AMSUnitState](data-dictionary.md#amsunitstate) section
+**Data Dictionary Reference**: Related attributes in [BambuState](data-dictionary.md#bambustate) section
 
 Encoding source: Bambu Studio `MachineObject::command_ams_change_filament` (`src/slic3r/GUI/DeviceManager.cpp`) and its callers in `StatusPanel.cpp`, read 2026-09-26 from the `master` branch. For a holder load Studio sends `ams_id` 254 or 255 with `slot_id` 0, so `target` is 254 or 255. Studio's unload is `slot_id` 255 with `target` 255 and the unit's `ams_id`, so a holder load must never be sent as `slot_id` 255.
 
@@ -573,7 +619,7 @@ printer.load_filament(0, 255)    # right holder (dual nozzle): ams_id 255, slot_
     "tray_id": 0,
     "tray_id_name": "",
     "tray_info_idx": "GFL99",
-    "tray_type": "NORMAL"
+    "tray_type": "PLA"
   }
 }
 ```
@@ -582,25 +628,26 @@ printer.load_filament(0, 255)    # right holder (dual nozzle): ams_id 255, slot_
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `ams_id` | integer | 0 | AMS unit, derived from `tray_id` (`floor(tray_id / 4)`). For `tray_id` 254/255 this becomes `ams_id` 254/255 too — **except** a single-nozzle printer's external spool (`tray_id` 254), which is sent as `ams_id` **255** (the A1 ignores the command at `ams_id` 254; only the A1 has been measured). |
-| `slot_id` | integer | 0-3 | Slot within AMS, `tray_id % 4` (`0` for `tray_id` 254/255) |
-| `tray_id` | integer | 0-15 or 254/255 | Absolute tray ID as passed by the caller (254=external deputy/left or the only holder, 255=external main/right) |
+| `ams_id` | integer | 0 | AMS unit, derived from `tray_id`: `floor(tray_id / 4)`, or for an AMS HT the tray id itself, 128 and up. For `tray_id` 254/255 this becomes `ams_id` 254/255 too — **except** a single-nozzle printer's external spool (`tray_id` 254), which is sent as `ams_id` **255** (the A1 ignores the command at `ams_id` 254; only the A1 has been measured). |
+| `slot_id` | integer | 0-3 | Slot within AMS, `tray_id % 4` (`0` for an AMS HT and for `tray_id` 254/255) |
+| `tray_id` | integer | 0-15 or 254/255 | Absolute tray ID as passed by the caller, but `0` for an AMS HT, as BambuStudio sends it (254=external deputy/left or the only holder, 255=external main/right) |
 | `tray_id_name` | string | `""` | Friendly filament name, passed through unchanged (`""` when omitted) |
 | `tray_info_idx` | string | `"GFL99"` | Filament type ID from printer database. `"no_filament"` clears the tray: the library resets `tray_id_name`/`tray_type` to `""`, `tray_color` to `"FFFFFF00"`, and both temps to `0` before sending. |
-| `tray_type` | string | `"NORMAL"` | Filament material type |
+| `tray_type` | string | `"PLA"` | Filament material type |
 | `tray_color` | string | `"FF0000FF"` | RGBA hex color (RedGreenBlueAlpha). Only a CSS color name (e.g. `"red"`) is converted, via `webcolors.name_to_hex()` + an appended `"FF"` alpha byte, upper-cased. `webcolors.name_to_hex()` raises on any hex string, so a 6/8-hex-digit value (or anything else that isn't a recognized CSS name) falls into the `except` branch and is sent through completely unchanged — no alpha appended, no case change. Pass a full 8-digit `RRGGBBAA` hex string directly. |
 | `nozzle_temp_min` | integer | 200-280 | Minimum nozzle temperature |
 | `nozzle_temp_max` | integer | 200-280 | Maximum nozzle temperature |
+Omitted temperatures are sent as `-1`; an omitted `tray_color` is sent as `"FFFFFFFF"`.
 
 **Data Dictionary Correlation**: [`nozzle_temp_min`](data-dictionary.md#bambuspool), [`nozzle_temp_max`](data-dictionary.md#bambuspool), [`color`](data-dictionary.md#bambuspool)
 
 **Data Dictionary Reference**: Related attributes in [BambuSpool](data-dictionary.md#bambuspool) section
 
 **Data Dictionary Correlation**:
-- `ams_units[ams_id].trays[slot_id].color`
-- `ams_units[ams_id].trays[slot_id].nozzle_temp_min`
-- `ams_units[ams_id].trays[slot_id].nozzle_temp_max`
-- `ams_units[ams_id].trays[slot_id].filament_type`
+- `spools[].color` (match on `ams_id` and `slot_id`)
+- `spools[].nozzle_temp_min`
+- `spools[].nozzle_temp_max`
+- `spools[].type`
 
 **Python Method**: `BambuPrinter.set_spool_details(tray_id, tray_info_idx, tray_id_name, tray_type, tray_color, nozzle_temp_min, nozzle_temp_max, ams_id)`
 
@@ -653,11 +700,13 @@ printer.set_spool_details(254, "no_filament")  # Clear external spool
 **Data Dictionary Reference**: Related attributes in [AMSDryerState](data-dictionary.md#amsdryerstate) section for drying operations
 
 **Data Dictionary Correlation**:
-- `ams_units[ams_id].dryer.state` (OFF, CHECKING, DRYING, COOLING, STOPPING, ERROR); `dryer` is `None` on a unit without a dryer
+- `ams_units[ams_id].dryer.state` (OFF, CHECKING, DRYING, COOLING, STOPPING, ERROR, CANNOT_STOP_HEAT_OOC, PRODUCT_TEST); `dryer` is `None` on a unit without a dryer
 - `ams_units[ams_id].temp_actual` (measured) and `ams_units[ams_id].dryer.temp_target` (the order)
 - `ams_units[ams_id].dryer.remaining_minutes` (drying time remaining, in minutes)
 
 **Python Method**: `BambuPrinter.turn_on_ams_dryer(target_temp, duration, target_humidity, cooling_temp, rotate_tray, ams_id, filament_type)`
+
+`BambuPrinter.turn_off_ams_dryer(ams_id: int = 0)` sends it with `mode` 0. Both raise `ValueError` for an unknown AMS unit or one with no dryer.
 
 **Example Usage**:
 ```python
@@ -693,7 +742,7 @@ printer.turn_on_ams_dryer(target_temp=55, duration=2, ams_id=0)  # Dry for 2 hou
 | `nozzle_diameter` | float | 0.2, 0.4, 0.6, 0.8 | Nozzle diameter in mm (`NozzleDiameter` enum value) |
 | `nozzle_type` | string | `"hardened_steel"`, `"stainless_steel"`, `"tungsten_carbide"`, `"brass"`, `"E3D"` | Nozzle material type, converted via `nozzle_type_to_telemetry()` |
 
-**Dual-extruder printers (H2D / H2D Pro) — `set_nozzle`**
+**Dual-extruder printers (`capabilities.has_dual_extruder`, e.g. H2D, H2D Pro) — `set_nozzle`**
 
 ```json
 {
@@ -712,7 +761,7 @@ printer.turn_on_ams_dryer(target_temp=55, duration=2, ams_id=0)  # Dry for 2 hou
 |-------|------|---------|---------|
 | `id` | integer | 0, 1 | Extruder the nozzle is installed in — `extruder_id`, or the currently active tool when `extruder_id` is `-1` |
 | `diameter` | float | 0.4 | Nozzle diameter in mm |
-| `type` | string | `"HH01"` | Encoded flow+material identifier built by `build_nozzle_identifier(nozzle_flow, nozzle_type, nozzle_diameter)` — e.g. flow `H` (high-flow) + material `01` (hardened steel) |
+| `type` | string | `"HH01"` | Encoded flow+material identifier built by `build_nozzle_identifier(nozzle_flow, nozzle_type, nozzle_diameter)` — e.g. `H` (fixed prefix) + flow `H` (high-flow; `S` standard, `U` TPU high-flow) + material `01` (hardened steel). Only stainless steel, hardened steel and tungsten carbide have a code; other types raise `ValueError` |
 | `wear` | integer | 0 | Always sent as `0`; not settable via this method |
 
 **Data Dictionary Reference**: Related configuration in [BambuState](data-dictionary.md#bambustate) section
@@ -787,7 +836,7 @@ printer.set_active_tool(1)  # Switch to extruder 2
   "print": {
     "sequence_id": "0",
     "command": "gcode_line",
-    "param": "G28\nG29\n"
+    "param": "G28\nG29 \n"
   }
 }
 ```
@@ -796,7 +845,7 @@ printer.set_active_tool(1)  # Switch to extruder 2
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `param` | string | `"G28\n"` | Raw G-code commands separated by newlines |
+| `param` | string | `"G28 \n"` | Raw G-code commands separated by newlines; bpm appends `" \n"` to the string passed in |
 
 **Data Dictionary Reference**: No specific attributes; affects printer motion and internal state directly
 
@@ -830,7 +879,7 @@ printer.send_gcode("G91\nG0 X10")  # Relative move 10mm in X
 
 Only the field for the `PrintOption` just changed is set on a given call — the six options are never all present together, unlike a single combined payload. `auto_recovery` etc. are genuine JSON booleans (`true`/`false`); `option` is a genuine JSON integer (`1`/`0`), not a string.
 
-**Implementation quirk**: unlike every other command template in `bambucommands.py`, `PRINT_OPTION_COMMAND` is **not** deep-copied before each publish — `set_print_option` mutates the same module-level dict object every call. A field set by an earlier call in the process's lifetime is never removed, so a later call for a *different* option republishes it too, still carrying its last value (e.g. calling `AUTO_RECOVERY` then `SOUND_ENABLE` sends `{"auto_recovery": true, "sound_enable": false, ...}` on the second call). `option` is likewise sticky once set. This is a property of the running process's call history, not of any single option.
+**Implementation quirk**: `PRINT_OPTION_COMMAND` is **not** deep-copied before each publish — `set_print_option` mutates the same module-level dict object every call. A field set by an earlier call in the process's lifetime is never removed, so a later call for a *different* option republishes it too, still carrying its last value (e.g. calling `AUTO_RECOVERY` then `SOUND_ENABLE` sends `{"auto_recovery": true, "sound_enable": false, ...}` on the second call). `option` is likewise sticky once set. This is a property of the running process's call history, not of any single option.
 
 **Fields:**
 
@@ -922,7 +971,7 @@ printer.speed_level = "sport"            # name string, case-insensitive
   "print": {
     "sequence_id": "0",
     "command": "skip_objects",
-    "obj_list": [1, 3, 5]
+    "obj_list": [130, 174]
   }
 }
 ```
@@ -931,7 +980,7 @@ printer.speed_level = "sport"            # name string, case-insensitive
 
 | Field | Type | Example | Purpose |
 |-------|------|---------|---------|
-| `obj_list` | array of int | `[0, 2]` | List of object indices to skip (0-indexed) |
+| `obj_list` | array of int | `[130, 174]` | `identify_id` values of the objects to skip (see below) |
 
 **Data Dictionary Correlation**: [`ProjectInfo.metadata.map.bbox_objects`](data-dictionary.md#projectinfo)
 
@@ -943,6 +992,8 @@ The `obj_list` values must match the `id` field of objects in `ProjectInfo.metad
 - Object identify_id values extracted from `Metadata/slice_info.config` XML
 - `identify_id` is assigned to each bbox_object's `id` field by array index match
 - These resulting `id` values are what you pass to `skip_objects`
+
+**Python Method**: `BambuPrinter.skip_objects(objects: list[int | str])`
 
 ---
 
@@ -993,7 +1044,7 @@ Given this ProjectInfo metadata:
   "ams_mapping": ["1", "2", "3"]
 }
 ```
-`ams_mapping` here says nothing about trays — it is the id-shaped placeholder described above. To print this job from AMS, the caller inspects `printer.printer_state.ams_units[*].trays[*]` for spools matching each filament's `type`/`color`, and builds the real mapping from what it finds (e.g. `"[0,-1,2]"` if filament 1 is loaded in AMS 0 slot 0, filament 2 has no match, and filament 3 is in AMS 0 slot 2).
+`ams_mapping` here says nothing about trays — it is the id-shaped placeholder described above. To print this job from AMS, the caller inspects `printer.printer_state.spools` (tray id to send: `ams_id * 4 + slot_id`, or `ams_id` for an AMS HT, not `spool.id`) for spools matching each filament's `type`/`color`, and builds the real mapping from what it finds (e.g. `"[0,-1,2]"` if filament 1 is loaded in AMS 0 slot 0, filament 2 has no match, and filament 3 is in AMS 0 slot 2).
 
 ### Python Usage
 
@@ -1038,6 +1089,7 @@ The printer uses the resolved mapping to:
 ```json
 {
   "print": {
+    "command": "project_file", "sequence_id": "0", "md5": "", "profile_id": "0", "project_id": "0", "subtask_id": "0", "task_id": "0", "layer_inspect": true, "vibration_cali": false,
     "file": "/cache/my_project.3mf",
     "url": "ftp:///cache/my_project.3mf",
     "subtask_name": "my_project",
@@ -1058,11 +1110,11 @@ The printer uses the resolved mapping to:
 | Field | Type | Range/Example | Purpose |
 |-------|------|-------------|---------|
 | `file` | string | `/cache/my.3mf` | Path to 3MF file on printer SD card |
-| `url` | string | `ftp:///cache/my.3mf` | FTP URL reference to file. **A1/P1 series only**: `file:///sdcard/cache/my.3mf` instead. |
+| `url` | string | `ftp:///cache/my.3mf` | FTP URL reference to file. **A1, A2 and P1 series**: `file:///sdcard/cache/my.3mf` instead. |
 | `subtask_name` | string | Project filename | Human-readable project name, with a trailing `.3mf`/`.gcode` stripped from `name`'s basename |
 | `bed_type` | string | `textured_plate`, `cool_plate`, `hot_plate` | Print bed surface type — `bed.name.lower()` |
 | `use_ams` | boolean | `true`, `false` | Whether to use AMS system. A list whose only entries are external holders and `-1` is sent with `false`. |
-| `ams_mapping` | array of int | `[0,-1,2,-1]` | Absolute tray ID per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped). `254`/`255` may stand in a mixed list for an external spool; the flat array then holds `-1` there and `ams_mapping2` names the holder. For an external-spool print (`ams_mapping` empty/omitted and `use_ams=false`) this is instead a flat array of `-1`, sized per `has_dual_extruder`: a single-element `[-1]` on a single-nozzle printer, or one `-1` per plate filament (length of the resolved external-spool-tray list) on a dual-nozzle printer — see [Load Filament / Change Filament](#load-filament-change-filament) and `print_3mf_file`'s own docstring for the full external-spool encoding. |
+| `ams_mapping` | array of int | `[0,-1,2,-1]` | Absolute tray ID per filament (0-103=4-slot units, 128-135=1-slot units, -1=unmapped). `254`/`255` may stand in a mixed list for an external spool; the flat array then holds `-1` there and `ams_mapping2` names the holder. For an external-spool print (`ams_mapping` empty/omitted and `use_ams=false`) this is instead a flat array of `-1`, sized per `has_two_nozzles` (telemetry or printer model): a single-element `[-1]` on a single-nozzle printer, or one `-1` per plate filament (length of the resolved external-spool-tray list) on a dual-nozzle printer — see [Load Filament / Change Filament](#load-filament-change-filament) and `print_3mf_file`'s own docstring for the full external-spool encoding. |
 | `ams_mapping2` | array of `{ams_id, slot_id}` | see above | Auto-generated from `ams_mapping` for firmware compatibility: `{"ams_id": tray_id // 4, "slot_id": tray_id % 4}` for a standard tray id, `{"ams_id": tray_id, "slot_id": 0}` for `254`/`255`/an AMS HT id (on a single-nozzle printer every holder is `{"ams_id": 255, "slot_id": 0}`), `{"ams_id": 255, "slot_id": 255}` for an unmapped (`-1`) filament. On a dual-nozzle printer a holder must be the one of its filament's own nozzle, else `print_3mf_file` raises `ValueError`. |
 | `bed_leveling` | boolean or `0`/`1` | `true`, `false` | Enable auto bed levelling. **H2-family printers** (H2S, H2D, H2D Pro, H2C, X2D) send this — and `flow_cali`, `layer_inspect`, `vibration_cali` below — as integer `0`/`1` instead of a JSON boolean; `use_ams` and `timelapse` stay boolean on every model. |
 | `flow_cali` | boolean or `0`/`1` | `true`, `false` | Enable extrusion flow calibration |
@@ -1089,7 +1141,7 @@ project_info = get_project_info("/cache/my_project.3mf", printer, plate_num=1)
 # Match each project_info.metadata['filament'] entry to a spool currently loaded
 # on the printer (by type + color) and build the REAL tray-id mapping — never
 # json.dumps(project_info.metadata['ams_mapping']), which is a placeholder.
-ams_mapping_str = "[0,-1,2]"  # resolved from printer.printer_state.ams_units, not from metadata
+ams_mapping_str = "[0,-1,2]"  # resolved from printer.printer_state.spools, not from metadata
 
 printer.print_3mf_file(
     name=project_info.id,
@@ -1124,6 +1176,7 @@ printer.print_3mf_file(
 | Field | Type | Range | Purpose |
 |-------|------|-------|---------|
 | `modeId` | integer | 0-1 | `AirConditioningMode` enum: `0`=`COOL_MODE`, `1`=`HEAT_MODE`. `set_chamber_temp_target()` only ever sends one of these two — never `2` or `3` — choosing `0` below 40 °C and `1` at or above it. |
+| `submode` | integer | 0, 1 | Cooling filter off/on, sent only by `set_air_filtration()` (with `modeId` 0) |
 
 **Data Dictionary Correlation**: [`airduct_mode`](data-dictionary.md#bambuclimate)
 
@@ -1131,7 +1184,7 @@ printer.print_3mf_file(
 
 **Data Dictionary Correlation**: `airduct_mode`
 
-**Note**: This command is automatically sent within `set_chamber_temp_target()` based on temperature thresholds. No standalone method exists.
+**Note**: `set_chamber_temp_target()` sends it by temperature (only with `has_chamber_temp`). `set_air_filtration(on: bool)` sends it with `submode`, and returns False, sending nothing, without `has_cooling_filter` or outside cooling mode.
 
 ---
 
@@ -1164,7 +1217,7 @@ printer.print_3mf_file(
 | `control` | boolean | `true`/`false` | Control flag |
 | `print_halt` | boolean | `true` | Halt print on marker detection |
 
-**Data Dictionary Reference**: Related to [BambuState](data-dictionary.md#bambustate) sensor configuration
+**Data Dictionary Reference**: Related to [BambuConfig](data-dictionary.md#bambuconfig) sensor configuration
 
 **Data Dictionary Correlation**: `buildplate_marker_detector`
 
@@ -1207,7 +1260,7 @@ Four additional X-Cam AI-vision print-failure detectors share the same `xcam_con
 | `print_halt` | boolean | `true` | Always `true` — the print halts when the detector fires |
 | `halt_print_sensitivity` | string | `"low"`, `"medium"` (default), `"high"` | `DetectorSensitivity` enum value |
 
-**Data Dictionary Reference**: Related to [BambuState](data-dictionary.md#bambustate) sensor configuration (`config.spaghetti_detector`, `config.purgechutepileup_detector`, `config.nozzleclumping_detector`, `config.airprinting_detector`, and each detector's paired `_sensitivity` field)
+**Data Dictionary Reference**: Related to [BambuConfig](data-dictionary.md#bambuconfig) sensor configuration (`config.spaghetti_detector`, `config.purgechutepileup_detector`, `config.nozzleclumping_detector`, `config.airprinting_detector`, and each detector's paired `_sensitivity` field)
 
 **Python Method**: see table above. Each also persists its `enabled` state and `sensitivity` to the corresponding `BambuConfig` attributes.
 
@@ -1258,7 +1311,7 @@ printer.set_nozzleclumping_detector(True)  # sensitivity defaults to MEDIUM
 - When `led_mode` is `"on"` or `"off"`, the other timing parameters are typically ignored (steady state)
 - The light state property toggles ALL chamber lights on the machine
 
-**Data Dictionary Reference**: Related to [BambuState.light_state](data-dictionary.md#bambustate)
+**Data Dictionary Reference**: Related to `BambuPrinter.light_state`
 
 **Python Method**: `BambuPrinter.light_state` (property getter/setter)
 
@@ -1313,7 +1366,7 @@ printer.rename_printer("My H2D")
 {"print": {"sequence_id": "0", "command": "refresh_nozzle"}}
 ```
 
-Requests the printer push its current nozzle state in its next `push_status` message. Relevant only on models with `support_refresh_nozzle` capability (H2D, H2D Pro) where nozzles can be manually swapped.
+Requests the printer push its current nozzle state in its next `push_status` message. Meant for multi-extruder models (H2D, H2D Pro) where nozzles can be manually swapped; bpm does not gate it.
 
 **Python Method**: `BambuPrinter.refresh_nozzles()`
 
@@ -1345,9 +1398,9 @@ Requests the printer push its current nozzle state in its next `push_status` mes
 |-------|------|-------|---------|
 | `startup_read_option` | boolean | `true`/`false` | Read AMS on printer startup |
 | `tray_read_option` | boolean | `true`/`false` | Read tray RFID on load |
-| `calibrate_remain_flag` | boolean | `true`/`false` | Track filament calibration history |
+| `calibrate_remain_flag` | boolean | `true`/`false` | AMS remaining-filament calibration |
 
-**Data Dictionary Reference**: Related attributes in [AMSUnitState](data-dictionary.md#amsunitstate) user preferences
+**Data Dictionary Reference**: Related attributes in [BambuConfig](data-dictionary.md#bambuconfig) user preferences
 
 **Data Dictionary Correlation**:
 - `calibrate_remain_flag`
@@ -1383,13 +1436,11 @@ Requests the printer push its current nozzle state in its next `push_status` mes
 
 During a filament load, Bambu Studio's prompt buttons send this command alone: "Finished, Continue" and the Retry buttons send `resume`, "Filament Extruded, Continue" sends `done`, and "Abort" (the load view's "Stop") sends `abort`. The printer replies on the report topic, e.g. `{"command": "ams_control", "param": "resume", "result": "SUCCESS", "reason": "SUCCESS"}` (captured on an H2D 2026-09-26).
 
-**Data Dictionary Correlation**: [`ams_status_raw`](data-dictionary.md#amsunitstate), [`ams_status_text`](data-dictionary.md#amsunitstate)
+**Data Dictionary Correlation**: [`ams_status_raw`](data-dictionary.md#bambustate), [`ams_status_text`](data-dictionary.md#bambustate)
 
-**Data Dictionary Reference**: Related to [AMSUnitState](data-dictionary.md#amsunitstate) status management
+**Data Dictionary Reference**: Related to [BambuState](data-dictionary.md#bambustate) status management
 
-**Data Dictionary Correlation**: `ams_units[].ams_status`
-
-**Python Method**: `BambuPrinter.send_ams_control_command(ams_control_cmd: AMSControlCommand, resume_print: bool = True)`. With `RESUME` it also sends a print `resume` unless `resume_print` is False. `BambuPrinter.send_hms_action(id)` presses a prompt button and sends only the `ams_control`.
+**Python Method**: `BambuPrinter.send_ams_control_command(ams_control_cmd: AMSControlCommand, resume_print: bool = True)`. With `RESUME` it also sends a print `resume` unless `resume_print` is False. `BambuPrinter.send_hms_action(id)` presses a prompt button: resume, done and abort send only the `ams_control`; the clear button sends `clean_print_error`; assistant and close send nothing; other ids raise `ValueError`.
 
 **Example Usage**:
 ```python
@@ -1430,7 +1481,7 @@ printer.send_ams_control_command(AMSControlCommand.ABORT)
 
 **Data Dictionary Correlation**: [`BambuSpool`](data-dictionary.md#bambuspool) attributes populated from RFID read
 
-**Data Dictionary Reference**: Related attributes in [BambuSpool](data-dictionary.md#bambuspool) section (filament_id, color, nozzle temps, etc.)
+**Data Dictionary Reference**: Related attributes in [BambuSpool](data-dictionary.md#bambuspool) section (tray_info_idx, color, nozzle temps, etc.)
 
 **Python Method**: `BambuPrinter.refresh_spool_rfid(slot_id: int, ams_id: int = 0)`
 
@@ -1438,6 +1489,23 @@ printer.send_ams_control_command(AMSControlCommand.ABORT)
 ```python
 printer.refresh_spool_rfid(slot_id=2, ams_id=0)  # Read RFID from AMS 0, Slot 2
 ```
+
+---
+
+### Extrusion Calibration Table
+
+**MQTT Topic**: `device/{serial}/request`
+
+**Command Name**: `extrusion_cali_get`
+
+**Message Structure**:
+```json
+{"print": {"command": "extrusion_cali_get", "filament_id": "", "nozzle_diameter": "0.4", "sequence_id": "0"}}
+```
+
+Reply: `filaments[]` rows with `cali_idx`, `extruder_id`, `filament_id`, `k_value`, `name`, `nozzle_diameter` and `nozzle_id`.
+
+**Python Method**: `BambuPrinter.read_extrusion_calibrations(timeout: float = 5.0)`
 
 ---
 
@@ -1465,17 +1533,17 @@ printer.refresh_spool_rfid(slot_id=2, ams_id=0)  # Read RFID from AMS 0, Slot 2
 
 | Field | Type | Value | Purpose |
 |-------|------|-------|---------|
-| `ams_id` | integer | 0-3, 254, 255 | Source AMS unit (254/255 = external spool) |
-| `tray_id` | integer | 0-3, 254, 255 | Tray/spool ID (derived from slot or external index) |
-| `slot_id` | integer | 0-3 | Slot within AMS (slot_id = tray_id % 4) |
+| `ams_id` | integer | 0-3, 128+, 254, 255 | Source AMS unit (128 and up = AMS HT, 254/255 = external spool) |
+| `tray_id` | integer | 0-15, 128+, 254, 255 | Absolute tray ID as passed by the caller |
+| `slot_id` | integer | 0-3 | Slot within AMS (`tray_id % 4`; 0 for an AMS HT and for 254/255) |
 | `cali_idx` | integer | -1 or 0+ | Calibration profile index (-1 = use default) |
 
 **Implementation Notes**:
-- For external spools (254/255), `cali_idx` is set directly
-- For AMS slots, `ams_id` is calculated as `floor(tray_id / 4)`
+- For an AMS HT (128 and up) and external spools (254/255), `ams_id` is the tray id and `slot_id` is 0
+- For 4-slot AMS units, `ams_id` is calculated as `floor(tray_id / 4)`
 - The printer uses the selected calibration profile to adjust extrusion on the next print with that filament
 
-**Data Dictionary Correlation**: Related to [ExtruderState.k_factor_profile](data-dictionary.md#extruderstate) and spool calibration data
+**Data Dictionary Correlation**: Related to `BambuSpool.cali_idx` and `BambuSpool.k`
 
 **Data Dictionary Reference**: Related attributes in [BambuSpool](data-dictionary.md#bambuspool) extrusion calibration section
 
@@ -1537,7 +1605,7 @@ printer.select_extrusion_calibration_profile(tray_id=254, cali_idx=5)  # Use pro
 |-------|------|---------|
 | `filaments` | array | Static template entry, sent unchanged on every call — not derived from the actual tray/filament being calibrated |
 | `nozzle_diameter` (top-level) | string | Static template value (`"0.6"`), sent unchanged on every call |
-| `tray_id` | integer | Absolute tray ID (`ams_id * 4 + slot_id`, or `254` for external) |
+| `tray_id` | integer | Absolute tray ID (`ams_id * 4 + slot_id`), or `254` / `255` for an external holder |
 | `slot_id` | integer | `tray_id % 4` |
 | `k_value` | float | Linear advance (pressure advance) k factor |
 | `n_coef` | float | Pressure advance n coefficient (default `1.4`) |
@@ -1545,7 +1613,7 @@ printer.select_extrusion_calibration_profile(tray_id=254, cali_idx=5)  # Use pro
 | `bed_temp` | integer | Bed temperature in °C — only sent when not `-1` |
 | `max_volumetric_speed` | integer | Max volumetric speed — only sent when not `-1` |
 
-**Python Method**: `BambuPrinter.set_spool_k_factor(tray_id, k_value, n_coef=1.4, nozzle_temp=-1, bed_temp=-1, max_volumetric_speed=-1)`. Not called by bambu-printer-app's `/api/set_spool_k_factor`, which is a no-op stub.
+**Python Method**: `BambuPrinter.set_spool_k_factor(tray_id, k_value, n_coef=1.4, nozzle_temp=-1, bed_temp=-1, max_volumetric_speed=-1)`. bambu-printer-app does not call it; it uses `/api/select_extrusion_calibration`.
 
 ---
 
@@ -1608,7 +1676,10 @@ printer.print_3mf_file(
 
 5. **Set chamber temp**:
    ```json
-   {"print": {"command": "set_ctt", "ctt_val": 35, "sequence_id": "0"}}
+   {"print": {"command": "set_ctt", "ctt_val": 35, "sequence_id": "0", "temper_check": true}}
+   ```
+   ```json
+   {"print": {"command": "set_airduct", "modeId": 0, "sequence_id": "0"}}
    ```
 
 6. **Start print**:
@@ -1663,6 +1734,7 @@ While the library currently uses `"0"` for all sequence IDs, the printer acknowl
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.4 | 2026-12-25 | Checked against the code of 2026-12-25: added the report fields bpm reads, `pushall`, `extrusion_cali_get`, the enhanced cooling fan and `submode`; corrected payload types, fan and G-code strings and the data dictionary links |
 | 1.3 | 2026-09-27 | Verification pass against current source: added Clear Print Error, Rename Printer, Refresh Nozzle State, the dual-extruder `set_nozzle` command, X-Cam Detectors, and Extrusion Cali Set sections; corrected the extruder-index direction, print speed profile values/exposure, `airduct_mode`/chamber-light-node values, `print_option`'s real per-call boolean shape (and its shared-dict accumulation quirk), the AMS Filament/Spool Mapping Reference's description of `ams_mapping` (placeholder, not a real tray assignment), `ams_filament_setting`'s single-nozzle/color-conversion details, `NozzleDiameter`/`load_filament` example bugs, and `project_file`'s A1/P1 URL scheme, `ams_mapping2`, and H2-family integer typing |
 | 1.2 | 2026-02-25 | Added 4 missing commands: AMS Get RFID, Chamber Light Control, Extrusion Calibration Profile, Set Print Speed Profile |
 | 1.1 | 2026-02-25 | Added auto_switch_filament to Set Print Options; updated reference implementations; comprehensive external sources |

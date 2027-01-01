@@ -43,7 +43,7 @@ class ProjectInfo:
     | ZIP entry                          | Purpose                                                 |
     |------------------------------------|---------------------------------------------------------|
     | `Metadata/slice_info.config`       | XML — objects, filament IDs, colors, `filament_maps`.   |
-    | `Metadata/project_settings.config` | INI — filament types and colors (fallback)              |
+    | `Metadata/project_settings.config` | JSON (older exports: `key = value`) — slicer settings; filament types and colors (fallback) |
     | `Metadata/plate_N.json`            | JSON — bounding boxes, filament IDs/colors per plate    |
     | `Metadata/plate_N.png`             | PNG — slicer preview thumbnail for plate N              |
     | `Metadata/top_N.png`               | PNG — top-down view thumbnail for plate N               |
@@ -78,6 +78,7 @@ class ProjectInfo:
     |                         |              | `254`, so do not join this to `BambuSpool.slot_id`. Empty when |
     |                         |              | a dual-nozzle plate has no extruder map. Derived on every      |
     |                         |              | read, never cached.                                            |
+    | `slicer_settings`       | `dict`       | Key slicer parameters from `project_settings.config`; see `metadata`. |
     """
 
     id: str = ""
@@ -122,12 +123,13 @@ class ProjectInfo:
           | `id`     | `int`   | `identify_id` from `slice_info.config` (added by    |
           |          |         | `get_project_info`)                                 |
           | `name`   | `str`   | Human-readable object name from the slicer          |
-          | `val`    | `list`  | Bounding-box extents `[x_min, y_min, x_max, y_max]` |
+          | `bbox`   | `list`  | Bounding-box extents `[x_min, y_min, x_max, y_max]` |
 
     **`filament`** : `list[dict]`
         Normalized per-filament list extracted from `Metadata/slice_info.config`.
         Falls back to `Metadata/project_settings.config` then the `plate_N.gcode`
-        header when `slice_info.config` is absent or sparse.
+        header when `slice_info.config` lists no filament for the plate.  A `.3mf` without
+        `slice_info.config` raises `KeyError`.
 
         Each element: `{"id": int, "type": str, "color": "#RRGGBB"}`
 
@@ -216,7 +218,8 @@ class ActiveJobInfo:
     project_info: ProjectInfo | None = field(default_factory=ProjectInfo)
     """The `3mf` details for the active job."""
     project_file_command: dict = field(default_factory=dict)
-    """The project_file command that triggered this job (if one did)"""
+    """The last successful project_file command seen.  It is not cleared, so for a job
+    started without one it belongs to an earlier job."""
     stage_id: int = 0
     """Current Stage numeric ID. """
     stage_name: str = ""
@@ -696,8 +699,8 @@ def get_project_info(
 
     Returns
     -------
-    `ProjectInfo` for `plate_num` if successful, `None` if the file cannot be
-    located on the SD card or the requested plate has no parseable metadata.
+    `ProjectInfo` for `plate_num` if successful, `None` if the requested plate has no
+    parseable metadata.
 
     Raises
     ------

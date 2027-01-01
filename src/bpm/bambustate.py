@@ -1,5 +1,5 @@
 """
-`bambustate` provides a unified, thread-safe representation of a Bambu Lab printer's
+`bambustate` provides a unified representation of a Bambu Lab printer's
 operational state, synchronized via MQTT telemetry.
 """
 
@@ -95,6 +95,8 @@ class NozzleCharacteristics:
             Raw nozzle diameter value in millimeters.
         nozzle_id : str | None
             Optional encoded identifier (for example `HS00-0.4`).
+        flow_type : NozzleFlowType
+            Flow family to use when neither string names one (default `UNKNOWN`).
 
         Returns
         -------
@@ -140,6 +142,9 @@ class NozzleCharacteristics:
 
         Returns the original `encoded_id` when present. Otherwise, it attempts
         to build one from normalized material/flow/diameter values.
+
+        Returns "" when the flow is unknown.  Raises `ValueError` when the flow is known
+        but the material has no code (`UNKNOWN`, `BRASS`, `E3D`).
         """
         if self.encoded_id:
             return self.encoded_id
@@ -174,6 +179,12 @@ class ExtruderState:
     """The tray state of this extruder"""
     assigned_to_ams_id: int = -1
     """The id of the ams associated with this extruder"""
+    active_ams_id: int = -1
+    """The AMS unit the active tray is in, as a multi-extruder printer names it in `snow`:
+    two units can feed one extruder. -1 for no tray, an external holder, and on a printer
+    that reports `tray_now` only."""
+    target_ams_id: int = -1
+    """The AMS unit the target tray is in, from `star` in the same way."""
 
 
 DRYER_MODELS = (AMSModel.AMS_2_PRO, AMSModel.AMS_HT)
@@ -257,7 +268,8 @@ class AMSUnitState:
     tray_exists: list[bool] = field(default_factory=lambda: [False] * 4)
     """Slot presence, one entry per slot: 4, or 1 for an AMS HT."""
     assigned_to_extruder: ActiveTool = ActiveTool.SINGLE_EXTRUDER
-    """Target tool computed from raw_extruder_id"""
+    """Extruder this unit feeds, from bits 8-11 of `ams_info`; set only on dual-extruder
+    printers."""
 
 
 @dataclass(frozen=True)
@@ -311,7 +323,7 @@ class BambuClimate:
     part_cooling_fan_speed_percent: int = 0
     """Part fan %."""
     part_cooling_fan_speed_target_percent: int = 0
-    """Part target %."""
+    """Part target %.  Each parsed report sets it to `part_cooling_fan_speed_percent`."""
     aux_fan_speed_percent: int = 0
     """aux fan %."""
     exhaust_fan_speed_percent: int = 0
@@ -408,11 +420,17 @@ class BambuState:
     extension_tool: ExtensionToolState = field(default_factory=ExtensionToolState)
     """Toolhead extension-tool interface state (Enhanced Cooling Fan / cutting / laser)."""
     stat: str = "0"
+    """Raw `stat` hex word; bits 23 and 24 are chamber door and lid open.  Updated only
+    with a door sensor."""
     fun: str = "0"
+    """Raw `fun` hex word of capability bits (12 door sensor, 42-45 X-Cam detectors)."""
 
     @classmethod
     def fromJson(cls, data: dict[str, Any], printer: "BambuPrinter") -> "BambuState":
-        """Parses root MQTT payloads into a hierachical BambuState object."""
+        """Parses root MQTT payloads into a hierachical BambuState object.
+
+        Also replaces `printer.config.capabilities` with what this payload shows.
+        """
 
         current_state = printer.printer_state
         config = printer.config
@@ -680,7 +698,11 @@ class BambuState:
                 )
 
                 ext.active_tray_id = parseExtruderTrayState(ext.id, hn, sn)
+                if ext.active_tray_id not in (-1, 254, 255):
+                    ext.active_ams_id = sn >> 8
                 ext.target_tray_id = parseExtruderTrayState(ext.id, ht, st)
+                if ext.target_tray_id not in (-1, 254, 255):
+                    ext.target_ams_id = st >> 8
 
                 # only an extruder with the same id carries its state over: a partial
                 # first frame leaves a single-extruder placeholder (id -1, UNLOADED)
@@ -739,11 +761,13 @@ class BambuState:
             if "tray_tar" in ams_root:
                 raw = int(ams_root["tray_tar"])
                 ext.target_tray_id = -1 if raw == 255 else raw
-            ext.assigned_to_ams_id = (
-                ext.active_tray_id >> 2
-                if ext.active_tray_id not in (-1, 254, 255)
-                else -1
-            )
+            if ext.active_tray_id in (-1, 254, 255):
+                ext.assigned_to_ams_id = -1
+            elif ext.active_tray_id >= 128:
+                # `tray_now` names an AMS HT, a unit of one tray, by the unit's own id
+                ext.assigned_to_ams_id = ext.active_tray_id
+            else:
+                ext.assigned_to_ams_id = ext.active_tray_id >> 2
             if aji.stage_id == 24:
                 ext.tray_state = TrayState.LOADING
             elif aji.stage_id == 22:
@@ -836,10 +860,14 @@ class BambuState:
                     dryer.sub_status = p_ams["dry_sub_status"]
 
                 if new_caps.has_dual_extruder:
-                    u.assigned_to_extruder = ActiveTool(p_ams.get("extruder_id", 15))
-                    updates["extruders"][
-                        u.assigned_to_extruder.value
-                    ].assigned_to_ams_id = u.ams_id
+                    # the X2D reports 14 here; only 0 and 1 name an extruder, any
+                    # other id leaves the unit unassigned
+                    ext_id = p_ams.get("extruder_id", 15)
+                    if ext_id in (0, 1):
+                        u.assigned_to_extruder = ActiveTool(ext_id)
+                        updates["extruders"][ext_id].assigned_to_ams_id = u.ams_id
+                    else:
+                        u.assigned_to_extruder = ActiveTool.NOT_ACTIVE
 
                 rb = ams_root.get("tray_exist_bits")
                 if rb is not None:
@@ -847,9 +875,9 @@ class BambuState:
 
                     # Calculate the bit shift based on the unit ID
                     # Standard AMS: 0, 1, 2, 3 -> shift 0, 4, 8, 12
-                    # AMS-HT: 128, 129, 130, 131 -> shift 16, 20, 24, 28
+                    # AMS-HT: 128, 129, 130, 131 -> shift 16, 17, 18, 19 (one bit each)
                     if id >= 128:
-                        shift = 16 + (4 * (id - 128))
+                        shift = 16 + (id - 128)
                         # AMS-HT has a single slot
                         u.tray_exists = [bool((eb >> shift) & 1)]
                     else:
@@ -868,7 +896,9 @@ class BambuState:
             None,
         )
         if a_ext:
-            if a_ext.active_tray_id not in (254, 255, -1):
+            if a_ext.active_ams_id != -1:
+                updates["active_ams_id"] = a_ext.active_ams_id
+            elif a_ext.active_tray_id not in (254, 255, -1):
                 updates["active_ams_id"] = (
                     a_ext.assigned_to_ams_id
                     if a_ext.assigned_to_ams_id != -1
@@ -897,6 +927,9 @@ class BambuState:
                 if updates.get("extruders")
                 else base.active_nozzle
             )
+            if "tray_tar" in ams_root:
+                raw = int(ams_root["tray_tar"])
+                updates["target_tray_id"] = -1 if raw == 255 else raw
             updates["active_tray_id"] = int(ams_root.get("tray_now", base.active_tray_id))
             if updates["active_tray_id"] == 255:
                 updates["active_tray_id"] = -1
@@ -908,11 +941,12 @@ class BambuState:
             else:
                 updates["active_tray_state"] = TrayState.LOADED
 
-            updates["active_ams_id"] = (
-                updates["active_tray_id"] >> 2
-                if updates["active_tray_id"] not in (254, 255)
-                else base.active_ams_id
-            )
+            if updates["active_tray_id"] in (254, 255):
+                updates["active_ams_id"] = base.active_ams_id
+            elif updates["active_tray_id"] >= 128:
+                updates["active_ams_id"] = updates["active_tray_id"]
+            else:
+                updates["active_ams_id"] = updates["active_tray_id"] >> 2
 
         if "active_tray_id" in updates:
             updates["is_external_spool_active"] = updates["active_tray_id"] in [254, 255]

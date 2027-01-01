@@ -20,6 +20,7 @@ While caffiene and sleepness nights drive the delivery of this project, they unf
         bambuspool.py          # contains the `BambuSpool` class used for managing spool data
         bambustate.py          # contains the `BambuState` and `AMSUnitState` classes
         bambutools.py          # contains a collection of methods used as tools (mostly internal)
+        filetunnel.py          # read-only client for the file tunnel on port 6000 of the H2, P2, X2 and H3 series
 
         ftpsclient/
             ftpsclient.py      # internal class used for performing `FTPS` operations
@@ -266,8 +267,11 @@ printer.start_session()
 ```
 
 #### CLI w/ Callback
+This example also needs the `console` package: `pip install console`.
+
 ```py
 import json
+import logging
 import traceback
 import time
 import sys
@@ -326,6 +330,7 @@ config = BambuConfig(hostname=hostname, access_code=access_code, serial_number=s
 printer = BambuPrinter(config=config)
 
 printer.on_update = on_update
+logging.basicConfig()
 printer.start_session()
 
 def confirm(request):
@@ -386,6 +391,7 @@ while True:
 
     if key == "v":
         printer.config.verbose = not printer.config.verbose
+        logging.getLogger("bpm").setLevel(logging.DEBUG if printer.config.verbose else logging.WARNING)
 
     if key == "q":
         break
@@ -464,7 +470,7 @@ while True:
         speed = input("\r\nNew speed (1=silent 2=standard 3=sport 4=ludicrous): ")
         printer.resume_session()
         if len(speed) > 0 and speed in ("1", "2", "3", "4"):
-            printer.speed_level = speed
+            printer.speed_level = int(speed)
 
     if key == "!" and confirm("STOP"):
         printer.stop_printing()
@@ -499,6 +505,7 @@ pre-commit install
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.3 | 2026-12-25 | Checked against the code: listed `filetunnel.py`; the CLI sample names the package it needs, shows verbose output and sets the speed by number |
 | 1.2 | 2026-09-27 | Verification pass against current source: fixed the `ftpsclient.py` filename, a missing `ServiceState` import, a nested-quote f-string that is a `SyntaxError` before Python 3.12, a broken `printer.jsonSerializer` reference, and the `PlateType` prompt labels in the example code; corrected the dependency list |
 | 1.1 | 2026-02-25 | Updated documentation with comprehensive examples and reference implementations |
 | 1.0 | 2026-02-23 | Initial project documentation and getting started guide |

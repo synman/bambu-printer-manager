@@ -742,13 +742,14 @@ plates to the human.
 - `flow_calibration` (boolean or string, default `false`): Flow dynamics calibration, the same choices and models (default False). ``"auto"`` skips a filament that was calibrated recently.
 - `user_permission` (boolean, default `false`): Must be True to execute. Default False.
 - `nozzle_offset_calibration` (boolean or string, default `"auto"`): Measure the offset between the two nozzles, the same choices (default ``"auto"``). Only H2D, H2D Pro, H2C, X2D and H3C have it; on another model it is not sent. Pass ``"off"`` for a plate that prints with one nozzle, as the slicer does, or to keep the values of a high-precision calibration run from the printer's screen.
+- `plate_clear` (string, default `""`): Who says the build plate is clear, and nothing starts without it. ``"camera"``: you called ``check_plate`` since the last job and looked at the picture. The server refuses when no such check counts, or when the camera could not see the part of the plate this job uses. ``"user"``: the user told you in their own words that the plate is clear. Never pass it on a guess.
 
 **Returns**
 
-``{"success": True, ...}`` means the print command was PUBLISHED; the printer's
-acceptance and the job's start are not confirmed. Follow up with ``get_print_progress``
-or ``get_job_info``, and ``get_hms_errors`` if nothing starts. The full success shape
-is ``{"success": True, "file_path": <file_path>, "plate_num": <plate_num>,
+``success`` means the print command was PUBLISHED. ``started`` is True only when the printer itself
+then reported RUNNING or PREPARE, and ``printer_reports`` is its last state. With ``started`` False
+do not say the print began: read ``get_print_progress`` and ``get_hms_errors``. The full success shape
+is ``{"success": True, "started": <bool>, "printer_reports": <state>, "file_path": <file_path>, "plate_num": <plate_num>,
 "bed_type": <resolved bed type name>, "use_ams": <bool>, "ams_mapping": <JSON string
 sent, empty when none>, "matches": <list of per-filament match dicts from the
 live-spool resolution, empty when ``ams_mapping`` was provided or ``use_ams`` is
@@ -800,6 +801,9 @@ afterwards, not recalled.
 STEP 0, active-print guard: this tool is BLOCKED when the last reported gcode_state is
 RUNNING or PREPARE (defense-in-depth, read from cached telemetry). Check
 ``get_print_progress`` first if unsure.
+
+The plate: call ``check_plate``, look at the picture yourself, and do it before STEP 2. Say in the summary
+what you saw and any part you did not see. Do not ask the user to look.
 
 STEP 1, gather everything first (no user interaction yet): call ``get_project_info``,
 ``preview_ams_mapping``, ``get_ams_units`` and ``get_spool_info`` to collect all data
