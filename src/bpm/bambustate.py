@@ -836,10 +836,14 @@ class BambuState:
                     dryer.sub_status = p_ams["dry_sub_status"]
 
                 if new_caps.has_dual_extruder:
-                    u.assigned_to_extruder = ActiveTool(p_ams.get("extruder_id", 15))
-                    updates["extruders"][
-                        u.assigned_to_extruder.value
-                    ].assigned_to_ams_id = u.ams_id
+                    # the X2D reports 14 here; only 0 and 1 name an extruder, any
+                    # other id leaves the unit unassigned
+                    ext_id = p_ams.get("extruder_id", 15)
+                    if ext_id in (0, 1):
+                        u.assigned_to_extruder = ActiveTool(ext_id)
+                        updates["extruders"][ext_id].assigned_to_ams_id = u.ams_id
+                    else:
+                        u.assigned_to_extruder = ActiveTool.NOT_ACTIVE
 
                 rb = ams_root.get("tray_exist_bits")
                 if rb is not None:
